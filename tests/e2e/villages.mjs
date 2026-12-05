@@ -103,15 +103,19 @@ async function panoramaReady(page, settle = 4000) {
   await page.waitForTimeout(settle);
 }
 
-async function newWorld(page, name, seed) {
-  await page.getByText('Singleplayer').click();
-  await page.getByText('Create New World').first().click();
-  await page.locator('.screen:not(.hidden) input').first().fill(name);
-  await page.getByText('More World Options...').click();
-  await page.locator('input[placeholder="Leave blank for a random seed"]').fill(seed);
-  const cheatsOff = page.locator('.screen:not(.hidden) button', { hasText: 'Allow Cheats: OFF' });
-  if ((await cheatsOff.count()) > 0) await cheatsOff.click();
-  await page.locator('.screen:not(.hidden) button', { hasText: 'Create New World' }).last().click();
+/**
+ * A world as V7 made it, with Halloween content Seasonal or Always on (7.2: worlds made from the menu
+ * have none, so these are made the way the game makes a world, with the setting given).
+ */
+async function newWorld(page, name, seed, halloween = 'seasonal', { mode = 'survival' } = {}) {
+  await page.evaluate(
+    ([name, seed, halloween, mode]) => {
+      const app = window.minehonk;
+      const id = 'w' + Date.now().toString(36);
+      return app.startWorld(id, { id, name, seed, mode, difficulty: 'normal', godHearts: 10, cheats: true, owner: app.profile.uuid, halloween });
+    },
+    [name, seed, halloween, mode],
+  );
   await inGame(page);
 }
 

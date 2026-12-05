@@ -6,13 +6,13 @@ deterministic. The server is authoritative. There are four dimensions: the
 Overworld, the Nether, the End and the Farlands (and, since Version 5.5,
 somewhere you can only get to through a computer).
 
-**Now: V7 - The Halloween Update** (version 7.0.0). Until November 7, 2026,
-12:00 AM PST, put on a costume, take a Trick-or-Treat Sack and knock on the
-doors of Trick-or-Treat Villages: Candy Homes hand out candy, Trick Homes drag
-you inside. Every dimension grows pumpkins, ghosts drift by on dark nights and
-the title screen is haunted; all year round, extremely rare Abandoned Villages
-wait in the wild, and Herobrine may come back by himself. Thirteen new
-advancements. See [below](#version-7---the-halloween-update).
+**Now: version 7.2.0.** The Halloween Update's season ended on November 7,
+2026: worlds made from now on have no Halloween content, the Trick or Treat!
+quest is gone and the title screen is plain again, while worlds made before
+keep everything they had. All year round, extremely rare Abandoned Villages
+wait in the wild, Herobrine may come back by himself, and Null, Green Steve
+and the Cave Dweller can haunt a world from the Admin Panel, all four at once
+if you like. See [below](#version-7---the-halloween-update).
 
 ## Quick start
 
@@ -592,6 +592,17 @@ Panel's tests and polish). Design notes:
 [docs/HALLOWEEN.md](docs/HALLOWEEN.md); how seasons work and how to bring
 Halloween back another year: [docs/SEASONS.md](docs/SEASONS.md).
 
+#### Since 7.2: after the season
+
+The season is over. **Worlds made from now on have no Halloween content**:
+no pumpkins, ghosts, Trick-or-Treat Villages, knocking, sacks or candy (not
+even from the creative menu, /give or the Admin Panel), and Create World no
+longer offers the option. **Worlds made before keep everything** as it was
+(Always on ones stay Halloween). **The Trick or Treat! quest is gone**
+everywhere; its advancement shows only for those who earned it. **The title
+screen is plain again.** **Hauntings and Abandoned Villages stay**, in every
+world. What follows describes the update as it was released.
+
 #### The season
 
 - **The Halloween season** runs until **November 7, 2026, 12:00 AM PST**
@@ -697,7 +708,7 @@ Halloween back another year: [docs/SEASONS.md](docs/SEASONS.md).
   Its monsters stay in the house and drop nothing; beat them and a chest
   appears, once per home for everyone. Open or break the door to escape;
   leave or die and it ends, to be tried again. Friends can follow you in.
-- **The Trick or Treat! quest**, in the quest tracker: get a sack, get a
+- **The Trick or Treat! quest** (removed in 7.2), in the quest tracker: get a sack, get a
   costume, wear it, find a Trick-or-Treat Village, knock until a Candy Home
   treats you, collect 10 candy. Each step is read off honest play only, the
   same rule as advancements: a sack, costume or candy from the creative menu
@@ -776,7 +787,7 @@ by honest play (nothing from the Admin Panel or cheats).
 | Big Treat (Halloween) | Get a Big Candy |
 | Fit for a King (Halloween) | Get a King-Sized Candy |
 | Sweet Tooth (Halloween) | Fill a sack: 128 candy |
-| Trick or Treat! (Halloween) | Finish the Trick or Treat! quest |
+| Trick or Treat! (Halloween; retired in 7.2, shown only if earned) | Finish the Trick or Treat! quest |
 | Not a Treat (Halloween) | Find a Trick Home |
 | Who Goes There? (Halloween) | Beat a Trick Home |
 | (hidden, Halloween) | Something only one Trick Home in a hundred holds |
@@ -804,8 +815,8 @@ pumpkin; a Trick-or-Treat or Abandoned Village built around you; a sack
 (empty or full) and each candy; knocking on the nearest door ignoring the
 requirements, the doors of the nearest village (which are Trick Homes, with a
 button to go to each), resetting them and starting a Trick Home of any kind
-(Herobrine too); and your quest, step by step, with why a step does not
-count. The **Haunting** tab: start Herobrine or any character, the duration,
+(Herobrine too); and (until 7.2) your quest, step by step. In a world made
+since 7.2 the tab shows only the state and an Abandoned Village. The **Haunting** tab: start Herobrine or any character, the duration,
 the time until the end begins, progress, end or reset, and the automatic
 haunting's state. As always, nothing done there counts towards advancements
 or the quest, and no real door is used up.
@@ -995,6 +1006,7 @@ npm run test:e2e:villages  # V7 phase 2: Trick-or-Treat and Abandoned Villages, 
 npm run test:e2e:trick     # V7 phase 3: the sack's window, the candies (in the sack, in hand, on the ground), costumes, knocking, Candy and Trick Homes, the quest, the Admin Panel, after the season (screenshots)
 npm run test:e2e:haunting4 # V7 phase 4: the Haunting tab's picker and tests, Null, Green Steve and the Cave Dweller from start to end screen, an automatic haunting (screenshots)
 npm run test:e2e:haunting71 # V7.1: Start all four, each running and speaking, Stop for one, Stop all, the tab at 800x600 (screenshots)
+npm run test:e2e:v72        # 7.2: a plain title screen, no Halloween option, a new world without Halloween (creative menu, /give, Admin Panel), no quest (screenshots)
 npm run test:e2e:v7        # V7.0.0: every title scene, a season playthrough (village, sack, costume, quest, advancements, save and load), the same world after the cutoff, an Always on world, the Admin Panel at 800x600 and 1920x1080, the Update Log, a V6.5 save, two players on the dedicated server (screenshots; ONLY=menu,season,... for some parts)
 ```
 

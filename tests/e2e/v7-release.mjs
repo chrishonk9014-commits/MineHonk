@@ -7,7 +7,7 @@
  *             the normal title screen after the cutoff;
  *  - season:  a full season playthrough in a Creative world: flying into a
  *             real Trick-or-Treat Village (discovered), a sack and a costume,
- *             the quest moving on, knocking at Candy Homes until it is done,
+ *             no quest (gone since 7.2), knocking at Candy Homes,
  *             a Trick Home, the advancements' Halloween tab, saved and loaded;
  *  - after:   the same world with "Simulate date: just after the cutoff":
  *             knocking turned away, no quest, the sack and costume still work;
@@ -116,22 +116,19 @@ const inGame = (page) =>
     const l = document.querySelector('.loading');
     return l && l.classList.contains('hidden') && window.minehonk?.game?.joined;
   }, null, { timeout: 180000 });
+/**
+ * A world as V7 made it, with Halloween content Seasonal or Always on (7.2: worlds made from the menu
+ * have none, so these are made the way the game makes a world, with the setting given).
+ */
 async function newWorld(page, name, { seed = SEED, creative = true, always = false } = {}) {
-  await page.getByText('Singleplayer').click();
-  await page.getByText('Create New World').first().click();
-  await page.locator('.screen:not(.hidden) input').first().fill(name);
-  if (creative)
-    for (let i = 0; i < 6; i++) {
-      const txt = await page.locator('.screen:not(.hidden) button', { hasText: 'Game Mode:' }).textContent();
-      if (txt.includes('Creative')) break;
-      await page.locator('.screen:not(.hidden) button', { hasText: 'Game Mode:' }).click();
-    }
-  await page.getByText('More World Options...').click();
-  await page.locator('input[placeholder="Leave blank for a random seed"]').fill(seed);
-  const cheatsOff = page.locator('.screen:not(.hidden) button', { hasText: 'Allow Cheats: OFF' });
-  if ((await cheatsOff.count()) > 0) await cheatsOff.click();
-  if (always) await page.locator('.screen:not(.hidden) button', { hasText: 'Halloween content: Seasonal' }).click();
-  await page.locator('.screen:not(.hidden) button', { hasText: 'Create New World' }).last().click();
+  await page.evaluate(
+    ([name, seed, mode, halloween]) => {
+      const app = window.minehonk;
+      const id = 'w' + Date.now().toString(36);
+      return app.startWorld(id, { id, name, seed, mode, difficulty: 'normal', godHearts: 10, cheats: true, owner: app.profile.uuid, halloween });
+    },
+    [name, seed, creative ? 'creative' : 'survival', always ? 'always' : 'seasonal'],
+  );
   await inGame(page);
 }
 async function openWorld(page, name) {
@@ -340,24 +337,21 @@ await (async () => {
     await page.screenshot({ path: `${OUT}/v7r-village-found.png`, keepHud: true });
     // A sack and a costume from the creative menu (a Creative world's own mode is normal play), and it on
     const q0 = await tracker(page);
-    check(`the quest tracker, on its first step ("${q0}")`, /Trick or Treat!/.test(q0) && /Sack/.test(q0));
+    check(`no Trick or Treat! quest (gone since 7.2) ("${q0}")`, !/Trick or Treat!/.test(q0));
     await creative(page, 36, 'trick_or_treat_sack');
     await creative(page, 37, 'carved_pumpkin');
     await page.waitForTimeout(1200);
     await creative(page, 5, 'carved_pumpkin');
     await creative(page, 37, 'zombie_head');
     await page.waitForTimeout(1500);
-    const q1 = await tracker(page);
-    check(`with a sack and a costume on, the quest moves on ("${q1}")`, /Find a Trick-or-Treat Village|Knock/.test(q1));
-    await page.screenshot({ path: `${OUT}/v7r-quest-knock.png`, keepHud: true });
     check('a costume: "Dressed to Scare"', /Dressed to Scare/.test(await ach()));
-    // Knocking at Candy Homes until the quest is done (each home once; Trick Homes are left for later)
+    // Knocking at Candy Homes until one treats and a Trick Home is found (each home once; Trick Homes are left for later)
     await page.evaluate(() => (window.minehonk.game.player.selectedSlot = 0));
     const tried = new Set();
     const key = (x, y, z) => `${x},${y},${z}`;
     let tricks = null;
     let candyShot = false;
-    for (let round = 0; round < 24 && !/\[Trick or Treat!\]/.test(await ach()); round++) {
+    for (let round = 0; round < 24 && !(/Sweet!/.test(await ach()) && tricks); round++) {
       // The next door (where the doors are: the Admin Panel's lookup, which changes nothing; the knocking
       // itself is done by flying up to it and pressing G): the nearest not yet tried with open sky over
       // its step (a test flies down to it; a door under a roof or a tree in an alley is left out)
@@ -414,9 +408,7 @@ await (async () => {
     }
     const all = await ach();
     check('candy from a Candy Home for real: "Sweet!"', /Sweet!/.test(all));
-    check(`the quest finished for real: the advancement "Trick or Treat!" (${(await tracker(page)) || 'tracker gone'})`, /\[Trick or Treat!\]/.test(all));
     if (tricks) check('a Trick Home found: "Not a Treat"', /Not a Treat/.test(all));
-    await page.screenshot({ path: `${OUT}/v7r-quest-done.png`, keepHud: true });
     // The advancements screen's Halloween tab
     await page.evaluate(() => window.minehonk.openAchievements());
     await page.waitForTimeout(800);
@@ -427,7 +419,7 @@ await (async () => {
     check('the haunting one is hidden until earned', /\?\?\?/.test(tab) && !/It Came Back/.test(tab));
     await page.screenshot({ path: `${OUT}/v7r-advancements.png` });
     await noMenus(page);
-    // Saved, quit, opened again: the quest, the sack and the advancements are all still there
+    // Saved, quit, opened again: the sack and the advancements are all still there
     await quit(page);
     await openWorld(page, 'Season Playthrough');
     await page.waitForTimeout(3000);

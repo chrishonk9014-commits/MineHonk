@@ -11,7 +11,7 @@ import { COSTUME_HEADS } from '../../common/halloween/heads';
 import { ABANDONED_ONE_IN, TRICK_HOMES_MIN, TRICK_HOMES_MAX } from '../../common/halloween/villages';
 import { CANDY_HOME_ODDS, CANDY_NAMES, CANDY_KINDS, SACK_CAPACITY, KING_OUTCOMES } from '../../common/halloween/candy';
 import { TEMP_ENCHANT_TICKS } from '../../common/halloween/tempEnchant';
-import { TRICK_ENCOUNTERS, TRICK_KINDS, TRICK_ODDS, QUEST_STEPS, QUEST_CANDY } from '../../common/halloween/trickOrTreat';
+import { TRICK_ENCOUNTERS, TRICK_KINDS, TRICK_ODDS } from '../../common/halloween/trickOrTreat';
 import { AUTO_HAUNT_CHANCE, AUTO_HAUNT_MINUTES, AUTO_HAUNT_DELAY_MIN, AUTO_HAUNT_DELAY_MAX } from '../../common/game/haunting';
 import { HAUNT_CAST } from '../../common/game/hauntCast';
 import type { UpdateEntry, Card } from './updateLog';
@@ -41,6 +41,7 @@ export const V7_LOG: UpdateEntry = {
           k: 'p',
           text: `Halloween has come to MineHonk, and **V7 is complete**: all five phases are here. Put on a costume, take a Trick-or-Treat Sack and knock on the doors of Trick-or-Treat Villages, where Candy Homes hand out candy and Trick Homes drag you inside. Every dimension grows a pumpkin of its own, ghosts drift by on dark nights, and somewhere out there, extremely rare, Abandoned Villages wait. Herobrine can come back by himself, and three more characters from the old stories can haunt a world. The season lasts until **${HALLOWEEN_ENDS_TEXT}**; worlds can keep it for good, and hauntings, Abandoned Villages and this log never go away.`,
         },
+        { k: 'tip', text: 'Since 7.2 the season is over: worlds made from now on have no Halloween content (no pumpkins, ghosts, Trick-or-Treat Villages, sacks or candy), and the Trick or Treat! quest is gone. Worlds made before keep everything as it was. Hauntings and Abandoned Villages stay, in every world.' },
         { k: 'img', img: 'dweller-watch', caption: 'Something is watching from the edge of the light.' },
         {
           k: 'cards',
@@ -50,7 +51,6 @@ export const V7_LOG: UpdateEntry = {
             { icon: 'king_sized_candy', title: 'Four candies', text: 'Mild, big, King-Sized... and poisoned.', link: 'candy' },
             { icon: 'carved_pumpkin', title: 'Knocking, Candy Homes', text: 'In a costume, with a sack: knock, and get a handful.', link: 'knocking' },
             { icon: 'skeleton_skull', title: 'Trick Homes', text: 'Something drags you inside. Fight your way to its chest.', link: 'trick-homes' },
-            { icon: 'candy', title: 'The Trick or Treat! quest', text: 'Six steps, from a sack to your first ten candies.', link: 'quest' },
             { icon: 'herobrine_head', title: 'The Herobrine Head', text: 'Won from Herobrine himself, and nowhere else.', link: 'heads' },
           ],
         },
@@ -83,7 +83,7 @@ export const V7_LOG: UpdateEntry = {
           title: 'And',
           items: [
             { icon: 'clock', title: 'The Halloween season', text: `Until ${HALLOWEEN_ENDS_TEXT}, or for good in worlds that want it.`, link: 'season' },
-            { icon: 'golden_apple', title: 'Halloween advancements', text: 'Thirteen of them, in their own tab.', link: 'advancements' },
+            { icon: 'golden_apple', title: 'Halloween advancements', text: 'Twelve of them, in their own tab.', link: 'advancements' },
             { icon: 'oak_door', title: 'Playing together', text: 'Every bit of it works with friends, the same for everyone.', link: 'together' },
             { icon: 'redstone_torch', title: 'Admin Panel', text: 'Test the season, the villages, trick-or-treating and every haunting.', link: 'admin' },
           ],
@@ -420,19 +420,6 @@ export const V7_LOG: UpdateEntry = {
       ],
     },
 
-    // ------------------------------------------------------------------ phase 3: the quest
-    {
-      id: 'quest',
-      title: 'The Trick or Treat! Quest',
-      icon: 'candy',
-      blocks: [
-        { k: 'img', img: 'quest', caption: 'The quest tracker, on its first step.' },
-        { k: 'p', text: 'While Halloween is on, the quest tracker walks you through trick-or-treating. Each step is checked against what you really have and do, and your progress is saved with you. **Finishing it is an advancement**, so only playing it for real counts: things made by cheats or the Admin Panel, villages the panel built, and anything done under a cheat (a cheat game mode, a teleport) do not move it on, and the tracker says so when that is why. A Creative world is fine: its own mode is normal play.' },
-        { k: 'list', items: QUEST_STEPS.map((q, i) => `**${i + 1}.** ${q.text}${q.id === 'candy' ? ` (${QUEST_CANDY} of them)` : ''}`) },
-        { k: 'img', img: 'quest-done', caption: 'Quest complete. Happy Halloween!' },
-      ],
-    },
-
     // ------------------------------------------------------------------ phase 4: the automatic haunting
     {
       id: 'auto-haunting',
@@ -645,7 +632,7 @@ export const V7_LOG: UpdateEntry = {
           items: [
             'Each Candy Home gives each player candy once; a Trick Home is beaten once, for everyone, and its chest is filled once.',
             'Everyone nearby sees a door open and who answers it; only whoever knocked gets the candy.',
-            'Each player has their own sack, quest and advancements.',
+            'Each player has their own sack and advancements.',
             'A game that is changed or broken cannot knock without a costume and a sack, get candy twice, copy a sack or a Herobrine Head, or start a haunting: the server checks everything.',
             'Worlds from every earlier version, V6.5 and before, open as they were, and so do worlds from every V7 phase.',
           ],
@@ -671,7 +658,6 @@ export const V7_LOG: UpdateEntry = {
             '**Show the doors** of the nearest Trick-or-Treat Village: which are Trick Homes, and a button to go to each.',
             'Find or teleport to the nearest of either village from the **Teleport** tab.',
             'Give a sack (empty or full) and each candy; **test a knock** at the nearest door, ignoring every requirement; **start a Trick Home** of any kind (Herobrine too) at the nearest door; and **reset the nearest village\'s doors**. None of it uses up a real door.',
-            '**Your quest**: every step, done or not and why not, and a button to start it again.',
           ],
         },
         { k: 'img', img: 'admin-trick', caption: 'Trick-or-treating, in the Halloween tab.' },

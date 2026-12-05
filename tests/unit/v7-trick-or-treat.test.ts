@@ -1,11 +1,12 @@
 /**
  * V7 - The Halloween Update, phase 3: trick-or-treating. The Trick-or-Treat
  * Sack and its 128 candies, the four candies, temporary enchantments,
- * knocking, Candy Homes, Trick Homes, the Herobrine Head, the quest, the
- * Admin Panel's controls and the end of the season.
+ * knocking, Candy Homes, Trick Homes, the Herobrine Head, the quest (gone
+ * since 7.2), the Admin Panel's controls and the end of the season.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { makeServer, join, tick, type FakeConn } from '../helpers/testServer';
+import { ACHIEVEMENTS } from '../../src/common/data/achievements';
 import type { GameServer } from '../../src/server/GameServer';
 import type { ServerPlayer } from '../../src/server/player/ServerPlayer';
 import { MemoryStorage } from '../../src/server/storage/Storage';
@@ -63,8 +64,6 @@ import {
   TRICK_ODDS,
   TRICK_ENCOUNTERS,
   TRICK_HEROBRINE,
-  QUEST_STEPS,
-  QUEST_CANDY,
   trickKindFor,
   sanitizeProgress,
 } from '../../src/common/halloween/trickOrTreat';
@@ -900,65 +899,54 @@ describe('the Herobrine Head', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('the Trick or Treat! quest', () => {
-  it('six steps, each read off the real game, saved with the player', async () => {
+describe('the Trick or Treat! quest (removed in 7.2)', () => {
+  it('no tracker and no quest advancement, even trick-or-treating honestly in the season; what was saved stays', async () => {
     const storage = new MemoryStorage();
     const w = await trickWorld({ now: BEFORE }, storage);
     const { server, doors } = w;
     const { conn, player: p } = await join(server, 'Ann', 'uuid-annq');
-    expect(QUEST_STEPS.map((s) => s.id)).toEqual(['sack', 'costume', 'wear', 'village', 'knock', 'candy']);
+    // Someone who had done some of it before 7.2
+    p.halloween.steps = ['sack', 'costume'];
+    dress(p);
     tick(server, 12);
-    expect(conn.last('quest')!.quest).toMatchObject({ title: 'Trick or Treat!', stage: 0, stages: 6 });
-    // A cheat-made sack does not count (phase 5: the quest is honest), and the tracker says why
-    p.inventory.set(0, markAdmin(stackOf(SACK_ID)));
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual([]);
-    expect(conn.last('quest')!.quest).toMatchObject({ stage: 0, note: 'Cheat-made sacks do not count' });
-    p.inventory.set(0, stackOf(SACK_ID));
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual(['sack']);
-    p.inventory.set(5, stackOf('zombie_head'));
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual(['sack', 'costume']);
-    p.inventory.set(39, p.inventory.get(5));
-    p.inventory.set(5, null);
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual(['sack', 'costume', 'wear']);
-    // Walking into the village
-    p.setPos(doors[0]!.door.out[0] + 0.5, doors[0]!.door.out[1], doors[0]!.door.out[2] + 0.5);
-    tick(server, 45);
-    expect(p.halloween.steps).toContain('village');
-    // Knocking at Candy Homes until ten candies
+    // Knocking at Candy Homes: honest treats and candy are still counted (the stats, the advancements)
     const candyDoors = doors.filter((d) => d.door.kind === 'candy').map((d) => d.door);
-    let i = 0;
-    while (p.halloween.candy < QUEST_CANDY && i < candyDoors.length) {
-      const d = candyDoors[i++]!;
-      atDoor(p, d);
-      p.selectedSlot = 0;
-      knock(server, conn, d);
+    for (let i = 0; i < Math.min(3, candyDoors.length); i++) {
+      atDoor(p, candyDoors[i]!);
+      tick(server, 12);
+      knock(server, conn, candyDoors[i]!);
       server.handle(conn, { t: 'scene_skip' });
       tick(server, 12);
     }
-    if (p.halloween.candy < QUEST_CANDY) p.halloween.candy = QUEST_CANDY; // a small village: the count is what is tested here
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual(['sack', 'costume', 'wear', 'village', 'knock', 'candy']);
-    expect(p.halloween.done).toBe(true);
     expect(p.halloween.treats).toBeGreaterThan(0);
-    expect(conn.of('title').some((m) => m.text === 'Trick or Treat!')).toBe(true);
-    // Finished for real: the advancement
-    expect(p.achievements.has('trick_or_treat_quest')).toBe(true);
+    expect(p.achievements.has('first_candy')).toBe(true);
+    // ...but no quest: no tracker, no steps, no title, no advancement
+    p.halloween.candy = 50;
+    tick(server, 24);
+    expect(conn.of('quest')).toEqual([]);
+    expect(p.halloween.steps).toEqual(['sack', 'costume']);
+    expect(p.halloween.done).toBe(false);
+    expect(conn.of('title').some((m) => m.text === 'Trick or Treat!')).toBe(false);
+    expect(p.achievements.has('trick_or_treat_quest')).toBe(false);
+    // What was saved loads again as it was
     await server.disconnect(conn);
     await server.stop();
     const again = await makeServer({}, storage, { clock: () => BEFORE });
     const back = await join(again.server, 'Ann', 'uuid-annq');
-    expect(back.player.halloween.done).toBe(true);
+    expect(back.player.halloween.steps).toEqual(['sack', 'costume']);
     expect(sanitizeProgress(JSON.parse(JSON.stringify(back.player.halloween)))).toEqual(back.player.halloween);
     await again.server.stop();
   }, 240000);
+
+  it('its advancement is shown only to those who earned it', () => {
+    const def = ACHIEVEMENTS.find((a) => a.id === 'trick_or_treat_quest')!;
+    expect(def.retired).toBe(true);
+    expect(ACHIEVEMENTS.filter((a) => a.retired).map((a) => a.id)).toEqual(['trick_or_treat_quest']);
+  });
 });
 
-describe('the quest in Creative, and with cheats', () => {
-  it('a Creative world: the creative menu and real knocks count, and finishing it is an advancement', async () => {
+describe('trick-or-treating in Creative, and with cheats', () => {
+  it('a Creative world: the creative menu and real knocks count', async () => {
     const { server } = await makeServer({ seed: SEED, mode: 'creative' }, new MemoryStorage(), { clock: () => BEFORE });
     const g = server.overworld.generator as OverworldGenerator;
     const v = g.villageAt(VILLAGE.x, VILLAGE.z)!;
@@ -975,26 +963,21 @@ describe('the quest in Creative, and with cheats', () => {
     server.handle(conn, { t: 'use', hand: 0, action: 'start' } as never);
     tick(server, 12);
     expect(idOf(p.inventory.get(39))).toBe('carved_pumpkin');
-    expect(p.halloween.steps).toEqual(['sack', 'costume', 'wear']);
     server.handle(conn, { t: 'hotbar', slot: 0 });
     const candyDoors = rec.doors.filter((d) => d.kind === 'candy');
-    for (let i = 0; p.halloween.candy < QUEST_CANDY && i < candyDoors.length; i++) {
+    for (let i = 0; i < Math.min(3, candyDoors.length); i++) {
       atDoor(p, candyDoors[i]!);
       tick(server, 12);
       knock(server, conn, candyDoors[i]!);
       server.handle(conn, { t: 'scene_skip' });
       tick(server, 12);
     }
-    expect(p.halloween.steps).toEqual(expect.arrayContaining(['village', 'knock']));
     expect(p.halloween.treats).toBeGreaterThan(0);
-    if (p.halloween.candy < QUEST_CANDY) p.halloween.candy = QUEST_CANDY; // a small village: the count is what is tested here
-    tick(server, 12);
-    expect(p.halloween.done).toBe(true);
-    for (const a of ['find_trick_village', 'first_candy', 'trick_or_treat_quest']) expect(p.achievements.has(a), a).toBe(true);
+    for (const a of ['find_trick_village', 'first_candy']) expect(p.achievements.has(a), a).toBe(true);
     await server.stop();
   }, 240000);
 
-  it('cheats (creative by command, the creative menu under it, a teleport, an Admin Panel village) move nothing on, and the tracker says why', async () => {
+  it('cheats (creative by command, the creative menu under it, a teleport) count nothing', async () => {
     const { server, doors } = await trickWorld();
     server.level.cheats = true;
     const { conn, player: p } = await join(server, 'Dee', 'uuid-deeq');
@@ -1004,27 +987,18 @@ describe('the quest in Creative, and with cheats', () => {
     server.handle(conn, { t: 'creative_set', slot: 36, item: { id: num(SACK_ID), count: 1 } });
     server.handle(conn, { t: 'creative_set', slot: 37, item: { id: num('carved_pumpkin'), count: 1 } });
     expect(isAdminStack(p.inventory.get(0))).toBe(true);
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual([]);
-    expect(conn.last('quest')!.quest!.note).toMatch(/do not count/);
-    // Back in survival (still a cheat context until it is the world's own mode), the cheat-made sack still does not count
     server.handle(conn, { t: 'chat', text: '/gamemode survival' });
     expect(server.admin.inContext(p)).toBe(false);
-    tick(server, 12);
-    expect(p.halloween.steps).toEqual([]);
-    expect(conn.last('quest')!.quest).toMatchObject({ note: 'Cheat-made sacks do not count' });
     // Honest things now: a sack and a costume
     p.inventory.set(0, stackOf(SACK_ID));
     p.inventory.set(39, stackOf('carved_pumpkin'));
     p.inventory.set(1, null);
     tick(server, 12);
-    expect(p.halloween.steps).toEqual(['sack', 'costume', 'wear']);
-    // Teleported into the village: its arrival area is a cheat context, so the village step waits
+    // Teleported into the village: its arrival area is a cheat context
     const d0 = doors.find((d) => d.door.kind === 'candy')!.door;
     server.handle(conn, { t: 'chat', text: `/tp ${d0.out[0] + 0.5} ${d0.out[1]} ${d0.out[2] + 0.5}` });
     tick(server, 45);
     expect(server.admin.inContext(p)).toBe(true);
-    expect(p.halloween.steps).not.toContain('village');
     // Knocking from there: answered, but cheat candy, and nothing counts
     knock(server, conn, d0);
     server.handle(conn, { t: 'scene_skip' });
@@ -1069,7 +1043,7 @@ describe('the Admin Panel', () => {
     expect(r.ok, r.text).toBe(true);
     tick(server, CANDY_TIMES.end + 30);
     expect(candyDoor.door.got ?? []).toEqual(gotBefore);
-    // Nothing counts: not the quest, not an advancement
+    // Nothing counts: not the stats, not an advancement
     expect(player.halloween).toMatchObject({ knocks: 0, treats: 0, candy: 0, steps: [] });
     expect(player.achievements.has('first_candy')).toBe(false);
     // Reset the doors
@@ -1112,8 +1086,6 @@ describe('after the season', () => {
     [null, 'string', null, 'white_wool', null, 'white_wool', 'white_wool', 'white_wool', 'white_wool'].forEach((id, i) => win.slots[1 + i]!.set(id ? stackOf(id) : null));
     win.refresh!();
     expect(win.slots[0]!.get()).toBeNull();
-    // The quest is not shown
-    expect(conn.last('quest')?.quest ?? null).toBeNull();
     await server.stop();
   }, 240000);
 });

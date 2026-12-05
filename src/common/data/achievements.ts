@@ -14,6 +14,8 @@ export interface AchievementDef {
    * season it stays on the screen, marked, and Always on worlds still give it.
    */
   seasonal?: 'halloween';
+  /** 7.2: can no longer be earned (what it was for was removed): shown only to those who earned it. */
+  retired?: boolean;
 }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -195,7 +197,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'obtain_big_candy', title: 'Big Treat', description: 'Get Big Candy', icon: 'big_candy', parent: 'first_candy', category: 'halloween', seasonal: 'halloween' },
   { id: 'obtain_king_candy', title: 'Fit for a King', description: 'Get King-Sized Candy', icon: 'king_sized_candy', parent: 'obtain_big_candy', category: 'halloween', seasonal: 'halloween' },
   { id: 'full_sack', title: 'Sweet Tooth', description: 'Fill a Trick-or-Treat Sack to the top with candy (128)', icon: 'trick_or_treat_sack', parent: 'first_candy', category: 'halloween', seasonal: 'halloween' },
-  { id: 'trick_or_treat_quest', title: 'Trick or Treat!', description: 'Complete the Trick or Treat! quest', icon: 'hallow_pumpkin', parent: 'first_candy', category: 'halloween', seasonal: 'halloween' },
+  { id: 'trick_or_treat_quest', title: 'Trick or Treat!', description: 'Complete the Trick or Treat! quest', icon: 'hallow_pumpkin', parent: 'first_candy', category: 'halloween', seasonal: 'halloween', retired: true },
   { id: 'find_trick_home', title: 'Not a Treat', description: 'Knock on the door of a Trick Home', icon: 'oak_door', parent: 'find_trick_village', category: 'halloween', seasonal: 'halloween' },
   { id: 'beat_trick_home', title: 'Who Goes There?', description: 'Fight your way out of a Trick Home', icon: 'jack_o_lantern', parent: 'find_trick_home', category: 'halloween', seasonal: 'halloween' },
   { id: 'herobrine_trick', title: 'He Was Never Here', description: 'Beat Herobrine in a Trick Home', icon: 'redstone_torch', parent: 'beat_trick_home', category: 'halloween', secret: true, seasonal: 'halloween' },

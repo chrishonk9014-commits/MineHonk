@@ -28,8 +28,6 @@ export type HalloweenOp =
   | 'place_all'
   // V7 phase 5: the season tests (`content`, `date`: either or both), and the player's own quest (shown, or reset)
   | 'test'
-  | 'quest'
-  | 'quest_reset'
   | 'spawn_trick_village'
   | 'spawn_abandoned_village'
   | 'village_doors'
@@ -41,7 +39,7 @@ export type HalloweenOp =
   | 'knock'
   | 'trick'
   | 'reset_doors';
-export const HALLOWEEN_OPS: readonly HalloweenOp[] = ['status', 'ghost', 'place', 'place_all', 'test', 'quest', 'quest_reset', 'spawn_trick_village', 'spawn_abandoned_village', 'village_doors', 'door_tp', 'give_sack', 'give_full_sack', 'give_candy', 'knock', 'trick', 'reset_doors'];
+export const HALLOWEEN_OPS: readonly HalloweenOp[] = ['status', 'ghost', 'place', 'place_all', 'test', 'spawn_trick_village', 'spawn_abandoned_village', 'village_doors', 'door_tp', 'give_sack', 'give_full_sack', 'give_candy', 'knock', 'trick', 'reset_doors'];
 
 /** V7 phase 2: the doors of the nearest Trick-or-Treat Village, as the Halloween tab lists them. */
 export interface VillageDoorsInfo {
@@ -70,16 +68,6 @@ export interface HalloweenStatus {
   endsText: string;
   /** Pumpkins scattered on new chunks since the world opened. */
   placed: number;
-}
-
-/** V7 phase 5: the asking player's Trick or Treat! quest, as the Halloween tab shows it. */
-export interface QuestStatus {
-  steps: { id: string; text: string; done: boolean; now: boolean; why?: string }[];
-  knocks: number;
-  treats: number;
-  candy: number;
-  tricks: number;
-  done: boolean;
 }
 
 export const STRUCTURE_NAMES: Record<string, string> = {
@@ -358,8 +346,6 @@ export function describeAdmin(a: AdminAction): string | null {
       if (a.op === 'knock') return 'knock on the nearest Trick-or-Treat door';
       if (a.op === 'trick') return `start a Trick Home (${(a.trick ?? 'zombie_villagers').replace(/_/g, ' ')})`;
       if (a.op === 'reset_doors') return "reset a Trick-or-Treat Village's doors";
-      if (a.op === 'quest') return null;
-      if (a.op === 'quest_reset') return 'reset their Trick or Treat! quest';
       return describeSeasonTest(a.content, a.date);
     case 'reload_chunks':
       return 'reload chunks';

@@ -18,6 +18,8 @@ import { RecipeBookPanel, recipeBookOpen, setRecipeBookOpen, playerOwnedSlots } 
 import { EngineeringBookPanel } from './EngineeringBook';
 import type { MachineProps } from '../../common/engineering/window';
 import { ComputerPanel } from './ComputerScreen';
+import { seasonalHidden } from './seasonalItems';
+import { SACK_ID } from '../../common/halloween/candy';
 import type { PcView } from '../../common/digital/view';
 
 /** The Engineering Book beside the Engineering Crafting Table (remembered between screens). */
@@ -223,11 +225,11 @@ export class InventoryScreen {
   /** Catalog stacks for the current tab/search; potions and books expand into variants. */
   private creativeItems(): ItemStack[] {
     const q = this.creativeSearch.toLowerCase();
-    const key = this.creativeTab + '|' + q;
+    const key = this.creativeTab + '|' + q + '|' + seasonalHidden(SACK_ID);
     if (this.creativeCache?.key === key) return this.creativeCache.list;
     const out: ItemStack[] = [];
     for (const it of items) {
-      if (it.num === 0 || it.def.creative === 'hidden') continue;
+      if (it.num === 0 || it.def.creative === 'hidden' || seasonalHidden(it.id)) continue;
       const variants: ItemStack[] = [];
       if (it.id === 'potion' || it.id === 'splash_potion') for (const p of POTIONS) variants.push({ id: it.num, count: 1, tag: { potion: p.id } });
       else if (it.id === 'enchanted_book') for (const e of ENCHANTMENTS) variants.push({ id: it.num, count: 1, tag: { stored: { [e.id]: e.maxLevel } } });

@@ -39,12 +39,21 @@ year included.
 
 ## What a world does with it
 
-Each world has a **Halloween content** setting, chosen when it is made:
+Each world has a **Halloween content** setting, given when it is made (in
+V7 chosen under More World Options; since 7.2 there is no choice, and every
+new world gets `NEW_WORLD_HALLOWEEN`, None):
 
 | Setting | In a window | Outside every window |
 | --- | --- | --- |
-| Seasonal (the default; every world from before V7) | on | off |
+| Seasonal (the V7 default; every world from before V7) | on | off |
 | Always on | on | on |
+| None (every world made since 7.2) | off | off |
+
+A None world never has Halloween: not in a window, not with the Admin
+Panel's season tests (its Halloween tab offers only an Abandoned Village),
+and its limited-time items (`SEASONAL_ITEMS` in
+`src/common/halloween/seasonal.ts`: the pumpkins, the sack and the candies)
+are not in the creative menu and are refused from /give and the Admin Panel.
 
 "Off" only stops *new* seasonal content (no knocking, no new candy or sacks,
 no new pumpkins, no new dressed villages, no ghosts by themselves). Nothing is
@@ -99,6 +108,9 @@ Test browsers can also pin the clock with `?clock=2026-11-07T08:01:00Z`.
    menu's scenes and splashes, the Admin Panel's state and tests and the
    texts that say when it ends follow the windows. Seasonal worlds come back
    on during the new window by themselves; Always on worlds never went off.
+   Worlds made since 7.2 (None) stay off: for them to have the new
+   Halloween, set `NEW_WORLD_HALLOWEEN` back to `'seasonal'` (worlds made
+   from then on), and decide what None worlds should do in `halloweenState`.
 3. Check `tests/unit/v7-halloween.test.ts` ("is one window, written in one
    place"): it expects one window today. Update the expected list and add the
    new window's edges (on one millisecond before `until`, off at it; off

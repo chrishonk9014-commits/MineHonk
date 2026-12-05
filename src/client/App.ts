@@ -35,7 +35,7 @@ import { registryHash } from '../common/registry/hash';
 import { normalizeGodHearts, type GameMode } from '../common/game/gamemode';
 import { randomSeedString } from '../common/math/rng';
 import { seasonClock } from '../common/halloween/clock';
-import { seasonActive } from '../common/halloween/season';
+import { seasonActive, NEW_WORLD_HALLOWEEN } from '../common/halloween/season';
 import { herobrineBeaten, recordHerobrineBeaten, backfillHerobrineBeaten, HEROBRINE_DEFEAT } from './hauntRecord';
 
 export class App implements GameHost, S.ScreenHost {
@@ -434,7 +434,7 @@ export class App implements GameHost, S.ScreenHost {
       godHearts: options.godHearts ?? 10,
       cheats: mode === 'hardcore' ? false : options.cheats,
       owner: this.profile.uuid,
-      halloween: options.halloween ?? 'seasonal',
+      halloween: NEW_WORLD_HALLOWEEN,
       hauntEligible: herobrineBeaten(),
     });
   }
@@ -657,7 +657,7 @@ export class App implements GameHost, S.ScreenHost {
       generateStructures: o.generateStructures,
       owner: this.profile.uuid,
       rules: { godHunger: o.godHunger, godHazards: o.godHazards, keepInventory: o.keepInventory },
-      halloween: o.halloween,
+      halloween: NEW_WORLD_HALLOWEEN,
       hauntEligible: herobrineBeaten(),
     };
     await this.startWorld(id, create);

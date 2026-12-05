@@ -13,7 +13,8 @@ import type { ItemIcons } from '../render/ItemIcons';
 import { LIMITS, type FakeBan, type HauntEndScreen } from '../../common/net/protocol';
 import { updateLogScreen } from './UpdateLogScreen';
 import { undoCount, undoAutoOptimize } from '../game/AutoOptimizer';
-import { HALLOWEEN_SETTING_NAMES, HALLOWEEN_ENDS_DATE, type HalloweenSetting } from '../../common/halloween/season';
+import { HALLOWEEN_ENDS_DATE } from '../../common/halloween/season';
+import { GAME_VERSION } from '../net/version';
 
 export interface Screen {
   root: HTMLElement;
@@ -113,12 +114,14 @@ const HALLOWEEN_SPLASHES = [
   'Even the Farlands have pumpkins!',
 ];
 
-/** Splashes after the season (the Update Log, hauntings and the rest are never seasonal). */
-const V7_SPLASHES = ['The Halloween Update!', 'Read the Update Log!', 'Now in V6.5: multiplayer!'];
+/** Splashes outside a Halloween season (7.2: nothing Halloween about them). */
+const V7_SPLASHES = ['Read the Update Log!', 'Now in V6.5: multiplayer!'];
 
 export function titleScreen(host: ScreenHost, actions: { singleplayer: () => void; multiplayer: () => void; options: () => void; profile: () => void }, profile: Profile, halloween = false): Screen {
   const splashes = halloween ? HALLOWEEN_SPLASHES : [...V7_SPLASHES, ...SPLASHES];
-  const logo = el('div', { class: 'logo' + (halloween ? ' halloween' : '') }, 'MINEHONK', el('div', { class: 'logo-edition' }, 'V7 - The Halloween Update'), el('div', { class: 'splash' }, splashes[Math.floor(Math.random() * splashes.length)]!));
+  // Outside a Halloween season (7.2), the plain title: just the version
+  const version = GAME_VERSION === 'dev' ? '' : `Version ${GAME_VERSION}`;
+  const logo = el('div', { class: 'logo' + (halloween ? ' halloween' : '') }, 'MINEHONK', el('div', { class: 'logo-edition' }, halloween ? 'V7 - The Halloween Update' : version), el('div', { class: 'splash' }, splashes[Math.floor(Math.random() * splashes.length)]!));
   const body = el(
     'div',
     { class: 'stack', style: { marginTop: 'calc(var(--s) * 40)' } },
@@ -126,7 +129,7 @@ export function titleScreen(host: ScreenHost, actions: { singleplayer: () => voi
     button('Multiplayer', wrapClick(host, actions.multiplayer)),
     el('div', { class: 'row' }, button('Options...', wrapClick(host, actions.options), 'btn half'), button(`Profile: ${profile.name}`, wrapClick(host, actions.profile), 'btn half')),
   );
-  const footer = el('div', { class: 'footer' }, el('span', {}, 'MineHonk V7 - The Halloween Update'), el('span', {}, 'Original game — all art & sound generated'));
+  const footer = el('div', { class: 'footer' }, el('span', {}, halloween ? 'MineHonk V7 - The Halloween Update' : `MineHonk${version ? ` ${GAME_VERSION}` : ''}`), el('span', {}, 'Original game — all art & sound generated'));
   return { root: el('div', { class: 'screen dirt title-screen' + (halloween ? ' halloween-title' : '') }, logo, body, footer), escapable: false };
 }
 
@@ -349,17 +352,10 @@ export interface CreateWorldOptions {
   bonusChest: boolean;
   generateStructures: boolean;
   keepInventory: boolean;
-  /** V7: Halloween content (Seasonal: only until the season ends; Always on: for good). */
-  halloween: HalloweenSetting;
-}
-
-/** V7: what the world option means, under its button. */
-export function halloweenOptionHelp(v: HalloweenSetting): string {
-  return v === 'always' ? 'Always on: this world keeps Halloween content after the season ends.' : `Seasonal: Halloween content until ${HALLOWEEN_ENDS_DATE}. Nothing is removed after that.`;
 }
 
 export function createWorldScreen(host: ScreenHost, create: (o: CreateWorldOptions) => void): Screen {
-  const o: CreateWorldOptions = { name: 'New World', seed: '', mode: 'survival', difficulty: 'normal', godHearts: 10, godHunger: true, godHazards: true, cheats: false, bonusChest: false, generateStructures: true, keepInventory: false, halloween: 'seasonal' };
+  const o: CreateWorldOptions = { name: 'New World', seed: '', mode: 'survival', difficulty: 'normal', godHearts: 10, godHunger: true, godHazards: true, cheats: false, bonusChest: false, generateStructures: true, keepInventory: false };
   const { root, body } = titled('Create New World');
   const nameInput = el('input', { class: 'field', value: o.name, maxLength: 48 }) as HTMLInputElement;
   const seedInput = el('input', { class: 'field', placeholder: 'Leave blank for a random seed', maxLength: 64 }) as HTMLInputElement;
@@ -417,16 +413,12 @@ export function createWorldScreen(host: ScreenHost, create: (o: CreateWorldOptio
   });
   modeBtn.style.width = 'calc(var(--s) * 200)';
   const more = el('div', { class: 'stack hidden' });
-  const halloweenHelp = el('div', { class: 'muted halloween-help', style: { maxWidth: 'calc(var(--s) * 300)', textAlign: 'center' } }, halloweenOptionHelp(o.halloween));
+  // (7.2: no Halloween content option: the season is over, and new worlds have none)
   more.append(
     el('div', { class: 'label' }, 'Seed for the world generator'),
     seedInput,
     el('div', { class: 'row' }, cycle((v: boolean) => `Generate Structures: ${v ? 'ON' : 'OFF'}`, [true, false], true, (v) => (o.generateStructures = v)), cycle((v: boolean) => `Bonus Chest: ${v ? 'ON' : 'OFF'}`, [false, true], false, (v) => (o.bonusChest = v))),
-    el('div', { class: 'row' }, cycle((v: boolean) => `Keep Inventory: ${v ? 'ON' : 'OFF'}`, [false, true], false, (v) => (o.keepInventory = v)), cycle((v: HalloweenSetting) => `Halloween content: ${HALLOWEEN_SETTING_NAMES[v]}`, ['seasonal', 'always'] as const, o.halloween, (v) => {
-      o.halloween = v;
-      halloweenHelp.textContent = halloweenOptionHelp(v);
-    })),
-    halloweenHelp,
+    el('div', { class: 'row' }, cycle((v: boolean) => `Keep Inventory: ${v ? 'ON' : 'OFF'}`, [false, true], false, (v) => (o.keepInventory = v))),
   );
   const moreBtn = button('More World Options...', () => {
     host.uiClick();
@@ -712,7 +704,9 @@ export function achievementsScreen(host: ScreenHost, unlocked: Set<string> | nul
       list.append(el('div', { class: 'muted', style: { textAlign: 'center' } }, 'Loading...'));
       return;
     }
-    const items = ACHIEVEMENTS.filter((a) => a.category === cat);
+    // (7.2: one that can no longer be earned shows only to those who earned it)
+    const shown = ACHIEVEMENTS.filter((a) => !a.retired || unlocked!.has(a.id));
+    const items = shown.filter((a) => a.category === cat);
     for (const a of items) {
       const done = unlocked.has(a.id);
       const hidden = a.secret && !done;
@@ -723,8 +717,8 @@ export function achievementsScreen(host: ScreenHost, unlocked: Set<string> | nul
       const badge = a.seasonal === 'halloween' && !hidden ? el('span', { class: 'adv-season', title: 'Halloween: earned while Halloween content is on (during the season, or in worlds with it Always on)' }, 'Halloween') : null;
       list.append(el('div', { class: 'list-item' + (done ? ' adv-done' : ' adv-locked') }, icon, el('div', {}, el('div', { class: done ? 'yellow' : '' }, hidden ? '???' : a.title, ...(badge ? [badge] : [])), el('div', { class: 'meta' }, hidden ? 'A secret yet to be discovered' : a.description))));
     }
-    const total = ACHIEVEMENTS.length;
-    const got = ACHIEVEMENTS.filter((a) => unlocked!.has(a.id)).length;
+    const total = shown.length;
+    const got = shown.filter((a) => unlocked!.has(a.id)).length;
     count.textContent = `${got} / ${total} unlocked`;
   };
   render();

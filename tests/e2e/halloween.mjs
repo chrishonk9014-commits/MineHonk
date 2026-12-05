@@ -4,7 +4,7 @@
  *    (a foggy forest with Herobrine far off, a glowing pumpkin patch, a misty
  *    marsh), ghosts drifting over them, taking turns; and back to the End
  *    Expansion's scenes after the cutoff;
- *  - "Halloween content: Seasonal / Always on" under More World Options;
+ *  - (7.2: no Halloween option under More World Options; the worlds here are made Seasonal or Always on, as V7 made them);
  *  - in a world: the server's answer, natural pumpkins in every dimension
  *    (the Overworld, the Nether, the End and the Expanded End, the Farlands,
  *    inside the computer), a ghost at night, the Admin Panel's Halloween tab
@@ -105,17 +105,19 @@ async function panoramaReady(page, settle = 4000) {
   await page.waitForTimeout(settle);
 }
 
-async function newWorld(page, name, seed, halloween = 'Seasonal') {
-  await page.getByText('Singleplayer').click();
-  await page.getByText('Create New World').first().click();
-  await page.locator('.screen:not(.hidden) input').first().fill(name);
-  await page.getByText('More World Options...').click();
-  await page.locator('input[placeholder="Leave blank for a random seed"]').fill(seed);
-  const cheatsOff = page.locator('.screen:not(.hidden) button', { hasText: 'Allow Cheats: OFF' });
-  if ((await cheatsOff.count()) > 0) await cheatsOff.click();
-  const opt = page.locator('.screen:not(.hidden) button', { hasText: 'Halloween content:' });
-  for (let i = 0; i < 3 && !(await opt.textContent()).includes(halloween); i++) await opt.click();
-  await page.locator('.screen:not(.hidden) button', { hasText: 'Create New World' }).last().click();
+/**
+ * A world as V7 made it, with Halloween content Seasonal or Always on (7.2: worlds made from the menu
+ * have none, so these are made the way the game makes a world, with the setting given).
+ */
+async function newWorld(page, name, seed, halloween = 'seasonal', { mode = 'survival' } = {}) {
+  await page.evaluate(
+    ([name, seed, halloween, mode]) => {
+      const app = window.minehonk;
+      const id = 'w' + Date.now().toString(36);
+      return app.startWorld(id, { id, name, seed, mode, difficulty: 'normal', godHearts: 10, cheats: true, owner: app.profile.uuid, halloween });
+    },
+    [name, seed, halloween, mode],
+  );
   await inGame(page);
 }
 
@@ -260,8 +262,10 @@ if (part('title')) {
   await after.goto(`http://localhost:${PORT}/?clock=${AFTER}`);
   await after.getByText('Singleplayer').waitFor({ timeout: 30000 });
   await panoramaReady(after, 1500);
-  const a = await after.evaluate(() => ({ scene: window.minehonk.panorama.sceneName, logo: document.querySelector('.logo')?.className, splash: document.querySelector('.splash')?.textContent }));
+  const a = await after.evaluate(() => ({ scene: window.minehonk.panorama.sceneName, logo: document.querySelector('.logo')?.className, splash: document.querySelector('.splash')?.textContent, edition: document.querySelector('.logo-edition')?.textContent, footer: document.querySelector('.footer')?.textContent }));
   check(`after the cutoff the title is back to the End Expansion's scenes (${a.scene})`, END_SCENES.includes(a.scene) && !/halloween/.test(a.logo));
+  // 7.2: and nothing Halloween in its words either
+  check(`...and its words are plain ("${a.edition}", "${a.splash}", "${a.footer}")`, !/Halloween/i.test(`${a.edition} ${a.splash} ${a.footer}`));
   await after.screenshot({ path: `${OUT}/halloween-title-after.png`, noClean: true });
   await after.close();
 }
@@ -273,17 +277,12 @@ if (part('world')) {
   await page.goto(`http://localhost:${PORT}/?clock=${IN_SEASON}`);
   await page.getByText('Singleplayer').waitFor({ timeout: 30000 });
   await page.evaluate(() => (window.minehonk.settings.renderDistance = 7));
-  // The world option, under More World Options
+  // 7.2: no Halloween option under More World Options any more (worlds made from the menu have none;
+  // the worlds below are made as V7 made them, see newWorld)
   await page.getByText('Singleplayer').click();
   await page.getByText('Create New World').first().click();
   await page.getByText('More World Options...').click();
-  const opt = page.locator('.screen:not(.hidden) button', { hasText: 'Halloween content:' });
-  const help = page.locator('.screen:not(.hidden) .halloween-help');
-  check('More World Options offers "Halloween content: Seasonal" by default', (await opt.textContent()) === 'Halloween content: Seasonal' && /November 7, 2026/.test(await help.textContent()));
-  await opt.click();
-  check('...and "Always on"', (await opt.textContent()) === 'Halloween content: Always on' && /keeps Halloween content/.test(await help.textContent()));
-  await page.screenshot({ path: `${OUT}/halloween-world-option.png`, keepMenu: true });
-  await opt.click();
+  check('7.2: More World Options has no Halloween option', (await page.locator('.screen:not(.hidden) button', { hasText: 'Halloween' }).count()) === 0);
   await page.locator('.screen:not(.hidden) button', { hasText: 'Cancel' }).last().click();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
@@ -450,7 +449,7 @@ if (part('after')) {
   check(`...and its new land grows no pumpkins (${none.length})`, none.length === 0);
   await page.evaluate(() => window.minehonk.quitToTitle());
   await page.getByText('Singleplayer').waitFor({ timeout: 60000 });
-  await newWorld(page, 'After Always', 'halloween-e2e', 'Always on');
+  await newWorld(page, 'After Always', 'halloween-e2e', 'always');
   await waitChunks(6000);
   info = await page.evaluate(() => window.minehonk.game.worldInfo.halloween);
   check(`after the cutoff an Always on world keeps Halloween (${info?.reason})`, info?.active === true && info.reason === 'always');

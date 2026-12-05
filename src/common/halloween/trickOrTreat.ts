@@ -151,31 +151,18 @@ export const TRICK_EMPTY_TICKS = 60;
 export const TRICK_HEROBRINE = { health: 40, perPlayer: 20, damage: 4, hitEvery: 30, blinkMin: 50, blinkMax: 80 } as const;
 
 // ---------------------------------------------------------------------------
-// The quest
+// The Trick or Treat! quest (7.2: removed; what players did towards it stays in their saves)
 // ---------------------------------------------------------------------------
 export type QuestStep = 'sack' | 'costume' | 'wear' | 'village' | 'knock' | 'candy';
-export const QUEST_STEPS: readonly { id: QuestStep; text: string }[] = [
-  { id: 'sack', text: 'Get a Trick-or-Treat Sack (craft one: string over wool)' },
-  { id: 'costume', text: 'Get a costume: a head, or a carved pumpkin' },
-  { id: 'wear', text: 'Wear your costume on your head' },
-  { id: 'village', text: 'Find a Trick-or-Treat Village' },
-  { id: 'knock', text: 'Knock on doors until a Candy Home treats you' },
-  { id: 'candy', text: 'Collect candy from Candy Homes' },
-];
-export const QUEST_TITLE = 'Trick or Treat!';
-/** Candies to collect for the last step. */
-export const QUEST_CANDY = 10;
-/** The tracker's note while something does not count (Phase 5: the quest is honest, like advancements). */
-export const QUEST_CHEAT_NOTE = 'Cheats and the Admin Panel do not count';
+const QUEST_STEP_IDS: readonly QuestStep[] = ['sack', 'costume', 'wear', 'village', 'knock', 'candy'];
 
 /**
  * What a player has done towards trick-or-treating (saved with the player).
  * Since V7 phase 5 every count is honest play only (no cheats, no Admin Panel,
- * no cheat-made village): the quest cannot be finished without really doing
- * it, and finishing it is an advancement.
+ * no cheat-made village).
  */
 export interface HalloweenProgress {
-  /** Quest steps done, in order (they stay done). */
+  /** The quest's steps they had done (kept as saved; the quest is gone since 7.2). */
   steps: QuestStep[];
   /** Doors answered (Candy and Trick Homes). */
   knocks: number;
@@ -185,7 +172,7 @@ export interface HalloweenProgress {
   candy: number;
   /** Trick Homes beaten. */
   tricks: number;
-  /** The quest was finished. */
+  /** They finished the quest (kept as saved). */
   done: boolean;
 }
 
@@ -198,7 +185,7 @@ export function sanitizeProgress(raw: unknown): HalloweenProgress {
   if (!raw || typeof raw !== 'object') return out;
   const o = raw as Record<string, unknown>;
   const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1e9, Math.floor(v))) : 0);
-  if (Array.isArray(o.steps)) for (const s of o.steps) if (QUEST_STEPS.some((q) => q.id === s) && !out.steps.includes(s as QuestStep)) out.steps.push(s as QuestStep);
+  if (Array.isArray(o.steps)) for (const s of o.steps) if (QUEST_STEP_IDS.includes(s as QuestStep) && !out.steps.includes(s as QuestStep)) out.steps.push(s as QuestStep);
   out.knocks = n(o.knocks);
   out.treats = n(o.treats);
   out.candy = n(o.candy);
@@ -207,8 +194,3 @@ export function sanitizeProgress(raw: unknown): HalloweenProgress {
   return out;
 }
 
-/** The step a player is on (null: all done). */
-export function currentStep(pr: HalloweenProgress): QuestStep | null {
-  for (const s of QUEST_STEPS) if (!pr.steps.includes(s.id)) return s.id;
-  return null;
-}

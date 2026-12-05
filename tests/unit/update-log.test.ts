@@ -20,7 +20,7 @@ describe('the Update Log', () => {
 
   it("V7 is the whole update: the season, the pumpkins, ghosts, the title screen, the villages, the heads, trick-or-treating, the hauntings, the advancements, playing together and the Admin Panel's tabs", () => {
     const ids = UPDATE_LOG[0]!.sections.map((s) => s.id);
-    for (const id of ['overview', 'season', 'pumpkins', 'ghosts', 'menu', 'villages', 'abandoned', 'heads', 'sack', 'candy', 'knocking', 'trick-homes', 'quest', 'auto-haunting', 'null', 'green-steve', 'cave-dweller', 'voices', 'haunt-admin', 'advancements', 'together', 'admin']) expect(ids).toContain(id);
+    for (const id of ['overview', 'season', 'pumpkins', 'ghosts', 'menu', 'villages', 'abandoned', 'heads', 'sack', 'candy', 'knocking', 'trick-homes', 'auto-haunting', 'null', 'green-steve', 'cave-dweller', 'voices', 'haunt-admin', 'advancements', 'together', 'admin']) expect(ids).toContain(id);
     // Every V7 advancement is shown (the hidden ones as ???)
     const adv = UPDATE_LOG[0]!.sections.find((s) => s.id === 'advancements')!.blocks.find((b) => b.k === 'advancements');
     expect(adv && adv.k === 'advancements' && [adv.from, adv.to, adv.hideSecret]).toEqual(['find_abandoned_village', 'experience_haunting', true]);

@@ -17,7 +17,7 @@ import { HAUNT_OPS, HAUNT_CHARACTERS, type AutoHauntRoll } from '../../src/commo
 import { HALLOWEEN_CONTENT_TESTS, HALLOWEEN_DATE_TESTS, HALLOWEEN_ENDS_AT, DATE_TEST_LEAD } from '../../src/common/halloween/season';
 import { PUMPKIN_IDS } from '../../src/common/halloween/pumpkins';
 import { CANDY_KINDS, SACK_ID, sackContents } from '../../src/common/halloween/candy';
-import { TRICK_KINDS, TRICK_TIMES, QUEST_CANDY, CANDY_TIMES } from '../../src/common/halloween/trickOrTreat';
+import { TRICK_KINDS, TRICK_TIMES, CANDY_TIMES } from '../../src/common/halloween/trickOrTreat';
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from '../../src/common/data/achievements';
 import { itemById } from '../../src/common/registry/items';
 import { blocks, STATE_BLOCK, S } from '../../src/common/registry/blocks';
@@ -134,9 +134,6 @@ describe('the Admin Panel: every V7 action is cheat-made and counts for nothing'
       atDoor(pal.player, candyDoor);
     }
     expect(act(op, { a: 'halloween', op: 'reset_doors' }).ok).toBe(true);
-    // The quest view, and a reset
-    expect(act(op, { a: 'halloween', op: 'quest' }).ok).toBe(true);
-    expect(act(op, { a: 'halloween', op: 'quest_reset' }).ok).toBe(true);
     // Villages built by the panel, and both players walking around in them
     op.player.setPos(op.player.x + 200, op.player.y, op.player.z);
     for (const kind of ['spawn_trick_village', 'spawn_abandoned_village']) {
@@ -469,22 +466,22 @@ describe('the Halloween advancements', () => {
     await again.server.stop();
   }, 300000);
 
-  it('the quest: finished for real, an advancement; finished before phase 5, given if it was played for real', async () => {
+  it('the quest (gone since 7.2): trick-or-treating no longer finishes it; finished before, given if it was played for real', async () => {
     const { server, doors } = await trickWorld();
     const { conn, player: p } = await join(server, 'Cat', 'uuid-cat');
     dress(p);
-    for (const d of doors.filter((x) => x.door.kind === 'candy').map((x) => x.door)) {
-      if (p.halloween.candy >= QUEST_CANDY) break;
+    for (const d of doors.filter((x) => x.door.kind === 'candy').map((x) => x.door).slice(0, 4)) {
       atDoor(p, d);
       tick(server, 12);
       knock(server, conn, d);
       server.handle(conn, { t: 'scene_skip' });
       tick(server, 12);
     }
-    if (p.halloween.candy < QUEST_CANDY) p.halloween.candy = QUEST_CANDY;
+    p.halloween.candy = 20;
     tick(server, 12);
-    expect(p.halloween.done).toBe(true);
-    expect(p.achievements.has('trick_or_treat_quest')).toBe(true);
+    expect(p.achievements.has('first_candy')).toBe(true);
+    expect(p.halloween.done).toBe(false);
+    expect(p.achievements.has('trick_or_treat_quest')).toBe(false);
     // A player who finished it in phase 3 or 4 (no advancement then) and got candy for real
     const old = await join(server, 'Old', 'uuid-old');
     old.player.halloween = { steps: ['sack', 'costume', 'wear', 'village', 'knock', 'candy'], knocks: 6, treats: 0, candy: 12, tricks: 0, done: true };

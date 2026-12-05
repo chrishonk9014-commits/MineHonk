@@ -20,7 +20,8 @@ import type { DimensionId } from '../../common/data/biomes';
 import { ENDINGS } from '../../common/data/endings';
 import { DIMENSION_PUMPKINS } from '../../common/halloween/pumpkins';
 import { HALLOWEEN_SETTING_NAMES, HALLOWEEN_CONTENT_TESTS, HALLOWEEN_DATE_TESTS, HALLOWEEN_CONTENT_TEST_NAMES, HALLOWEEN_DATE_TEST_NAMES } from '../../common/halloween/season';
-import type { HalloweenStatus, VillageDoorsInfo, QuestStatus } from '../../common/game/admin';
+import type { HalloweenStatus, VillageDoorsInfo } from '../../common/game/admin';
+import { seasonalHidden } from './seasonalItems';
 import { CANDY_KINDS, CANDY_NAMES } from '../../common/halloween/candy';
 import { TRICK_KINDS, TRICK_ENCOUNTERS } from '../../common/halloween/trickOrTreat';
 
@@ -176,6 +177,7 @@ export function adminScreen(host: AdminHost): Screen {
       for (const st of stacks) {
         const it = items[st.id]!;
         const tab = it.def.creative ?? 'building';
+        if (seasonalHidden(it.id)) continue;
         if (memory.itemTab !== 'all' && tab !== memory.itemTab) continue;
         if (q && !itemDisplayName(st).toLowerCase().includes(q) && !it.id.includes(q)) continue;
         const cell = el('div', { class: 'slot admin-cell' });
@@ -921,7 +923,9 @@ export function adminScreen(host: AdminHost): Screen {
     const state = el('div', { class: 'admin-stats halloween-state' });
     const contentRow = el('div', { class: 'admin-chips halloween-content' });
     const dateRow = el('div', { class: 'admin-chips halloween-date' });
-    const questBox = el('div', { class: 'halloween-quest' });
+    // 7.2: what a world made after the season does not have (shown only in worlds that had Halloween)
+    const seasonal: HTMLElement[] = [];
+    const only = <T extends HTMLElement>(e: T): T => (seasonal.push(e), e);
     const when = (ms: number): string => {
       const d = Math.max(0, ms);
       const days = Math.floor(d / 86400000);
@@ -937,7 +941,9 @@ export function adminScreen(host: AdminHost): Screen {
       const left = d.endsAt - d.now;
       const st = d.state;
       const tests = [st.content !== 'real' ? HALLOWEEN_CONTENT_TEST_NAMES[st.content] : '', st.date !== 'real' ? `date ${HALLOWEEN_DATE_TEST_NAMES[st.date].toLowerCase()}` : ''].filter(Boolean).join(', ');
-      const rows: [string, string, string][] = [
+      const none = st.setting === 'none';
+      for (const e of seasonal) e.classList.toggle('hidden', none);
+      const all: [string, string, string][] = [
         ['Halloween content', st.active ? 'ON' : 'OFF', st.active ? 'halloween-on' : 'halloween-off'],
         ['World setting', HALLOWEEN_SETTING_NAMES[st.setting], ''],
         ['Season', st.inSeason ? `${d.season}: ${when(left)} left` : `${d.season}: over`, ''],
@@ -945,33 +951,17 @@ export function adminScreen(host: AdminHost): Screen {
         ['Tests', tests ? `${tests} (until the world closes)` : 'None', tests ? 'halloween-test' : ''],
         ['Pumpkins grown', String(d.placed), ''],
       ];
+      const rows = none ? all.slice(0, 2) : all;
       const tips: Record<string, string> = { Season: `Until ${d.endsText}`, Date: 'The date this world goes by for Halloween', 'Pumpkins grown': 'On new chunks since the world opened' };
       for (const [k, v, cls] of rows) state.append(el('div', { class: 'admin-kv', title: tips[k] ?? '' }, el('span', { class: 'muted' }, k), el('span', { class: cls }, v)));
       state.append(el('div', { class: 'muted small halloween-why' }, d.text));
       for (const c of contentRow.children) c.classList.toggle('active', (c as HTMLElement).dataset.v === st.content);
       for (const c of dateRow.children) c.classList.toggle('active', (c as HTMLElement).dataset.v === st.date);
     };
-    const showQuest = (q: QuestStatus | null | undefined): void => {
-      if (!q) return;
-      clear(questBox);
-      const list = el('div', { class: 'halloween-quest-steps' });
-      q.steps.forEach((st, i) =>
-        list.append(
-          el(
-            'div',
-            { class: 'halloween-quest-step' + (st.done ? ' done' : st.now ? ' now' : '') },
-            el('span', { class: 'halloween-quest-mark' }, st.done ? '\u2714' : st.now ? '\u25b6' : `${i + 1}`),
-            el('span', {}, st.text, ...(st.why ? [el('div', { class: 'error-text small' }, st.why)] : [])),
-          ),
-        ),
-      );
-      questBox.append(list, el('div', { class: 'muted small' }, `${q.done ? 'Finished. ' : ''}Honest knocks answered: ${q.knocks}; Candy Homes that treated you: ${q.treats}; candy from them: ${q.candy}; Trick Homes beaten: ${q.tricks}.`));
-    };
     const op = (action: Parameters<typeof send>[0]): void =>
       void send(action).then((r) => {
-        const d = r.data as (HalloweenStatus & { quest?: QuestStatus | null }) | undefined;
+        const d = r.data as HalloweenStatus | undefined;
         if (d?.state) showState(d);
-        if (d?.quest !== undefined) showQuest(d.quest);
       });
     for (const v of HALLOWEEN_CONTENT_TESTS) {
       const b = btn(HALLOWEEN_CONTENT_TEST_NAMES[v], () => op({ a: 'halloween', op: 'test', content: v }), `btn chip halloween-content-${v}`);
@@ -1026,7 +1016,6 @@ export function adminScreen(host: AdminHost): Screen {
     };
     const refresh = (): void => void host.request({ a: 'halloween', op: 'status' }).then((r) => !destroyed && showState(r.data as HalloweenStatus));
     refresh();
-    void host.request({ a: 'halloween', op: 'quest' }).then((r) => !destroyed && showQuest((r.data as { quest?: QuestStatus | null } | undefined)?.quest));
     perfTimer = setInterval(() => {
       if (destroyed || !root.isConnected) {
         if (perfTimer) clearInterval(perfTimer);
@@ -1042,7 +1031,7 @@ export function adminScreen(host: AdminHost): Screen {
         'div',
         { class: 'admin-col' },
         section('Halloween in this world', state),
-        section(
+        only(section(
           'Season tests',
           help("For testing only. Never saved: they end when the world closes, and the world's own setting stays as it is. Only the world's owner and its operators can use them."),
           el('div', { class: 'label' }, 'Halloween content'),
@@ -1050,22 +1039,22 @@ export function adminScreen(host: AdminHost): Screen {
           el('div', { class: 'label' }, 'Simulate date'),
           dateRow,
           help('A simulated date runs on: "just before" shows the season ending a minute later.'),
-        ),
+        )),
         section(
           'Villages',
-          help('Builds one around you (Overworld only), in any world and any season. Everything in it is cheat-made.'),
-          el('div', { class: 'admin-chips' }, btn('Build a Trick-or-Treat Village', () => op({ a: 'halloween', op: 'spawn_trick_village' }), 'btn chip halloween-spawn-trick'), btn('Build an Abandoned Village', () => op({ a: 'halloween', op: 'spawn_abandoned_village' }), 'btn chip halloween-spawn-abandoned')),
+          help('Builds one around you (Overworld only). Everything in it is cheat-made.'),
+          el('div', { class: 'admin-chips' }, only(btn('Build a Trick-or-Treat Village', () => op({ a: 'halloween', op: 'spawn_trick_village' }), 'btn chip halloween-spawn-trick')), btn('Build an Abandoned Village', () => op({ a: 'halloween', op: 'spawn_abandoned_village' }), 'btn chip halloween-spawn-abandoned')),
         ),
-        section('Ghosts', help('They drift past now and then on Halloween nights. This shows you one now, day or night (only you see it).'), btn('Show a ghost now', () => op({ a: 'halloween', op: 'ghost' }), 'btn chip halloween-ghost')),
-        section('Dimension pumpkins', help('Placed in front of you, facing you (cheat-made).'), el('div', { class: 'admin-chips' }, ...DIMENSION_PUMPKINS.map(pumpkinBtn)), btn('Place one of each', () => op({ a: 'halloween', op: 'place_all' }), 'btn chip halloween-place-all')),
+        only(section('Ghosts', help('They drift past now and then on Halloween nights. This shows you one now, day or night (only you see it).'), btn('Show a ghost now', () => op({ a: 'halloween', op: 'ghost' }), 'btn chip halloween-ghost'))),
+        only(section('Dimension pumpkins', help('Placed in front of you, facing you (cheat-made).'), el('div', { class: 'admin-chips' }, ...DIMENSION_PUMPKINS.map(pumpkinBtn)), btn('Place one of each', () => op({ a: 'halloween', op: 'place_all' }), 'btn chip halloween-place-all'))),
       ),
       el(
         'div',
         { class: 'admin-col' },
         // V7 phase 3: trick-or-treating
-        section(
+        only(section(
           'Sacks and candy',
-          help('All cheat-made: nothing here counts for advancements or the quest.'),
+          help('All cheat-made: nothing here counts for advancements.'),
           el(
             'div',
             { class: 'admin-chips halloween-give' },
@@ -1073,8 +1062,8 @@ export function adminScreen(host: AdminHost): Screen {
             btn('Full sack', () => op({ a: 'halloween', op: 'give_full_sack' }), 'btn chip halloween-give-full'),
             ...CANDY_KINDS.map((k) => btn(CANDY_NAMES[k], () => op({ a: 'halloween', op: 'give_candy', candy: k }), `btn chip halloween-give-${k}`)),
           ),
-        ),
-        section(
+        )),
+        only(section(
           'Knocking and Trick Homes',
           help('Uses the nearest door of a Trick-or-Treat Village (within 48 blocks). A test knock ignores the costume, the sack and "once each", and never uses a real door up.'),
           el(
@@ -1089,13 +1078,7 @@ export function adminScreen(host: AdminHost): Screen {
           help('Every house door is a Candy Home or a Trick Home (2 to 4 of them). They look the same from outside.'),
           btn("Show the nearest village's doors", () => void send({ a: 'halloween', op: 'village_doors' }).then((r) => !destroyed && showDoors(r)), 'btn chip halloween-doors-btn'),
           doorsBox,
-        ),
-        section(
-          'Your Trick or Treat! quest',
-          help('Only honest play moves it on: nothing from this panel, cheats or cheat-made villages counts.'),
-          questBox,
-          el('div', { class: 'admin-chips' }, btn('Refresh', () => op({ a: 'halloween', op: 'quest' }), 'btn chip halloween-quest-refresh'), btn('Reset my quest', () => op({ a: 'halloween', op: 'quest_reset' }), 'btn chip halloween-quest-reset')),
-        ),
+        )),
       ),
     );
   };

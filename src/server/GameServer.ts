@@ -31,6 +31,7 @@ import { PlayerData } from './player/PlayerData';
 import { AdminService } from './admin/AdminService';
 import { RegistryHistory } from './world/RegistryHistory';
 import { halloweenState, type HalloweenState } from '../common/halloween/season';
+import { seasonalBlocked } from '../common/halloween/seasonal';
 
 export interface ServerOptions {
   /** Max chunks sent per player per tick. */
@@ -404,6 +405,11 @@ export class GameServer {
   halloweenState(): HalloweenState {
     const h = this.halloween;
     return halloweenState(h ? h.now() : this.clock(), this.level.halloween, h?.tests);
+  }
+
+  /** 7.2: an item this world never has (a limited-time Halloween one, in a world made since the season). */
+  seasonalBlocked(id: string): boolean {
+    return seasonalBlocked(this.level.halloween, id);
   }
 
   isOperator(p: ServerPlayer): boolean {

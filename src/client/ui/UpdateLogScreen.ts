@@ -218,7 +218,8 @@ export function updateLogScreen(host: ScreenHost, inGame: boolean): Screen {
       case 'advancements': {
         const i0 = ACHIEVEMENTS.findIndex((a) => a.id === b.from);
         const i1 = ACHIEVEMENTS.findIndex((a) => a.id === b.to);
-        const list = i0 >= 0 && i1 >= i0 ? ACHIEVEMENTS.slice(i0, i1 + 1) : [];
+        // (7.2: not those that can no longer be earned)
+        const list = i0 >= 0 && i1 >= i0 ? ACHIEVEMENTS.slice(i0, i1 + 1).filter((a) => !a.retired) : [];
         const grid = el('div', { class: 'ul-advancements' });
         for (const a of list) {
           const hidden = b.hideSecret && a.secret;

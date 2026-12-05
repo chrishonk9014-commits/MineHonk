@@ -24,6 +24,7 @@ import { MusicPlayer, discTitle } from '../audio/Audio';
 import { type Slot, type ItemStack, maxDurability } from '../../common/game/itemstack';
 import { elytraUpgrades, ELYTRA } from '../../common/endExpansion/elytra';
 import { setUnlockedRecipes, setHalloweenRecipes } from '../ui/RecipeBook';
+import { setNoHalloween } from '../ui/seasonalItems';
 import type { GameMode } from '../../common/game/gamemode';
 import type { DimensionId } from '../../common/data/biomes';
 import { items, itemById } from '../../common/registry/items';
@@ -633,6 +634,7 @@ export class Game {
         this.worldInfo = m.world;
         this.updateCheatsIndicator();
         setHalloweenRecipes(!!m.world.halloween?.active);
+        setNoHalloween(m.world.halloween?.setting === 'none');
         this.setDimension(m.dimension);
         this.player.setPos(m.x, m.y, m.z);
         this.player.yaw = m.yaw;
@@ -918,6 +920,7 @@ export class Game {
         this.worldInfo = m.world;
         this.updateCheatsIndicator();
         setHalloweenRecipes(!!m.world.halloween?.active);
+        setNoHalloween(m.world.halloween?.setting === 'none');
         break;
       case 'ghost':
         // V7: the Admin Panel's "Show a ghost now"

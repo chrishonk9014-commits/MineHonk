@@ -17,11 +17,8 @@
  *     slams. Its monsters keep to the house and drop nothing; beat them all
  *     and a chest appears (the door's seed rolls it), once for everyone.
  *     Leave or die and it ends, monsters gone, to be tried again.
- * - The Trick or Treat! quest (each step read off the real game, saved per
- *   player), shown while Halloween is on and no other tracker needs the space.
- *   Only honest play moves it on (phase 5): nothing cheat-made, nothing from
- *   the Admin Panel or a cheat-made village, nothing in a cheat context.
- *   Finishing it is an advancement.
+ * - (The Trick or Treat! quest was removed in 7.2; the counts players made
+ *   towards it stay in their saves.)
  * - The Halloween advancements read off what players carry (a costume, Big
  *   and King-Sized Candy, in the inventory or a sack): honest items only.
  * - The Admin Panel's trick-or-treat controls. Everything they make or start
@@ -53,36 +50,27 @@ import {
   TRICK_EMPTY_TICKS,
   TRICK_ENCOUNTERS,
   TRICK_HEROBRINE,
-  QUEST_STEPS,
-  QUEST_TITLE,
-  QUEST_CANDY,
-  QUEST_CHEAT_NOTE,
-  newProgress,
   candySceneFor,
   handfulText,
   trickKindFor,
   pickLine,
-  currentStep,
   type CandyScene,
   type TrickKind,
   type TrickEncounter,
-  type QuestStep,
 } from '../../common/halloween/trickOrTreat';
 import type { DoorRecord, VillageRecord } from '../../common/halloween/villages';
 import { floorNear, sendGrab, sendDrag, sendSceneEnd, ease } from '../world/drag';
-import type { QuestInfo, SpeechTone } from '../../common/net/protocol';
-import type { QuestStatus } from '../../common/game/admin';
+import type { SpeechTone } from '../../common/net/protocol';
 
-/** In a Trick-or-Treat Village, for the quest: this near one of its doors (blocks). */
-const QUEST_VILLAGE_NEAR = 24;
-/** How often (ticks) the doors near each player and the quest are looked at. */
+/** How often (ticks) the doors near each player (and what they carry) are looked at. */
 const CHECK_TICKS = 10;
 /** Ticks between one player's knocks. */
 const KNOCK_GAP = 10;
 /** Village records further than this from a player (blocks) are not searched for doors. */
 const RECORD_RANGE = 220;
-/** Phase 5: the advancement for finishing the quest, and those read off what a player carries. */
+/** The quest's advancement (7.2: the quest is gone; those who finished it for real still get it). */
 const QUEST_ADVANCEMENT = 'trick_or_treat_quest';
+/** Phase 5: the advancements read off what a player carries. */
 const CARRIED_ADVANCEMENTS = ['obtain_costume', 'obtain_big_candy', 'obtain_king_candy'] as const;
 const FACING: Record<string, [number, number]> = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const PROFESSIONS = ['farmer', 'librarian', 'cleric', 'fisherman', 'shepherd', 'butcher', 'mason', 'toolsmith'];
@@ -153,10 +141,8 @@ export class TrickOrTreatSystem {
   rng: { next(): number; int(n: number): number } = new Random();
   private readonly candyRuns = new Map<string, CandyRun>();
   private readonly trickRuns = new Map<string, TrickRun>();
-  /** The door list each player was last sent, and the quest tracker shown. */
+  /** The door list each player was last sent. */
   private readonly sentDoors = new WeakMap<ServerPlayer, string>();
-  private readonly shownQuest = new Map<ServerPlayer, string>();
-  private readonly doneShown = new Map<ServerPlayer, number>();
   /** When each player may knock again (tick). */
   private readonly nextKnock = new WeakMap<ServerPlayer, number>();
   private tickNo = 0;
@@ -225,7 +211,7 @@ export class TrickOrTreatSystem {
     return !!hat && WEARABLE_BLOCKS.includes(items[hat.id]?.id ?? '');
   }
 
-  /** Whether that costume is an honest one (not cheat-made): the quest's "wear it" step. */
+  /** Whether that costume is an honest one (not cheat-made): needed for a knock to count. */
   honestlyCostumed(p: ServerPlayer): boolean {
     const hat = p.inventory.get(39);
     return this.costumed(p) && !isAdminStack(hat);
@@ -279,7 +265,7 @@ export class TrickOrTreatSystem {
     // season test, a cheat-made costume or sack, or having again what a door gave before the panel reset it
     const again = !!d.before && (trick ? d.before.used : d.before.got.includes(p.uuid));
     const cheat = force || !!ref.rec.cheat || s.admin.inContext(p) || !!s.halloween?.onByTest || !this.honestlyCostumed(p) || !s.candy!.hasHonestSack(p) || again;
-    // Only honest knocks count (the quest, the stats, the advancements)
+    // Only honest knocks count (the stats, the advancements)
     if (!cheat) {
       p.halloween.knocks++;
       if (trick) s.interaction.grant(p, 'find_trick_home');
@@ -875,8 +861,6 @@ export class TrickOrTreatSystem {
   onLeave(p: ServerPlayer): void {
     for (const run of [...this.candyRuns.values()]) if (run.p === p) this.endCandy(run, false);
     for (const run of [...this.trickRuns.values()]) if (run.p === p && run.phase === 'opening') this.endTrick(run, 'left');
-    this.shownQuest.delete(p);
-    this.doneShown.delete(p);
   }
 
   // ------------------------------------------------------------------ tick
@@ -888,8 +872,9 @@ export class TrickOrTreatSystem {
     if (this.tickNo % CHECK_TICKS !== 0) return;
     for (const p of this.server.players.values()) {
       this.sendDoors(p);
-      this.quest(p);
       this.checkCarried(p);
+      // Finished the quest before it was removed (in phases 3 and 4 cheats still counted: an honest Candy Home's candy shows it was real)
+      if (p.halloween.done && !p.achievements.has(QUEST_ADVANCEMENT) && p.achievements.has('first_candy')) this.server.interaction.grant(p, QUEST_ADVANCEMENT);
     }
   }
 
@@ -901,106 +886,6 @@ export class TrickOrTreatSystem {
     if ((this.sentDoors.get(p) ?? '') === key) return;
     this.sentDoors.set(p, key);
     p.send({ t: 'knock_doors', doors: list });
-  }
-
-  // ------------------------------------------------------------------ the quest
-
-  /** Honest (not cheat-made) items in a player's inventory, armour and offhand that pass a test. */
-  private honestItem(p: ServerPlayer, pred: (id: string) => boolean): boolean {
-    for (let i = 0; i <= 40; i++) {
-      const st = p.inventory.get(i);
-      if (st && !isAdminStack(st) && pred(items[st.id]!.id)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Whether a quest step is done right now, read off the game: honest play
-   * only (phase 5). A sack or costume must not be cheat-made, the village not
-   * one the Admin Panel built, and knocks and candy count only from Candy
-   * Homes that answered an honest knock. It works in a Creative world (its
-   * own mode is normal play) but not under cheats.
-   */
-  stepDone(p: ServerPlayer, step: QuestStep): boolean {
-    const candy = this.server.candy!;
-    switch (step) {
-      case 'sack':
-        return this.honestItem(p, (id) => id === items[candy.sackNum]!.id);
-      case 'costume':
-        return this.honestItem(p, (id) => WEARABLE_BLOCKS.includes(id));
-      case 'wear':
-        return this.honestlyCostumed(p);
-      case 'village':
-        return p.achievements.has('find_trick_village') || (p.dim.id === 'overworld' && this.doorsAround(p.x, p.z, QUEST_VILLAGE_NEAR).some((r) => !r.rec.cheat));
-      case 'knock':
-        return p.halloween.treats > 0;
-      case 'candy':
-        return p.halloween.candy >= QUEST_CANDY;
-    }
-  }
-
-  /** Why the step a player is on is not done although it looks it (something cheat-made, a cheat context); null: nothing to say. */
-  private notCounting(p: ServerPlayer, step: QuestStep): string | null {
-    if (this.server.admin.inContext(p)) return QUEST_CHEAT_NOTE;
-    const candy = this.server.candy!;
-    const has = (pred: (id: string) => boolean): boolean => {
-      for (let i = 0; i <= 40; i++) {
-        const st = p.inventory.get(i);
-        if (st && pred(items[st.id]!.id)) return true;
-      }
-      return false;
-    };
-    if (step === 'sack' && has((id) => id === items[candy.sackNum]!.id)) return 'Cheat-made sacks do not count';
-    if (step === 'costume' && has((id) => WEARABLE_BLOCKS.includes(id))) return 'Cheat-made costumes do not count';
-    if (step === 'wear' && this.costumed(p)) return 'Cheat-made costumes do not count';
-    if (step === 'village' && p.dim.id === 'overworld' && this.doorsAround(p.x, p.z, QUEST_VILLAGE_NEAR).length) return 'Villages built by the Admin Panel do not count';
-    return null;
-  }
-
-  /** The tracker for a player (null: hidden). */
-  questInfo(p: ServerPlayer): QuestInfo | null {
-    const pr = p.halloween;
-    const step = currentStep(pr);
-    if (!step) return null;
-    const i = QUEST_STEPS.findIndex((q) => q.id === step);
-    const def = QUEST_STEPS[i]!;
-    const text = step === 'candy' ? `${def.text} (${Math.min(pr.candy, QUEST_CANDY)}/${QUEST_CANDY})` : def.text;
-    const note = this.notCounting(p, step);
-    return { title: QUEST_TITLE, text, stage: i, stages: QUEST_STEPS.length, ...(step === 'candy' ? { remaining: Math.max(0, QUEST_CANDY - pr.candy) } : {}), ...(note ? { note } : {}) };
-  }
-
-  /** Moves a player's quest on (steps in order, each staying done) and shows it while Halloween is on. */
-  private quest(p: ServerPlayer): void {
-    const s = this.server;
-    const pr = p.halloween;
-    if (this.active && !p.dead && p.gamemode !== 'spectator' && !s.admin.inContext(p)) {
-      for (let step = currentStep(pr); step && this.stepDone(p, step); step = currentStep(pr)) pr.steps.push(step);
-      if (!currentStep(pr) && !pr.done) {
-        pr.done = true;
-        this.doneShown.set(p, this.tickNo);
-        p.send({ t: 'title', text: 'Trick or Treat!', sub: 'Quest complete. Happy Halloween!', ticks: 80 });
-        p.send({ t: 'sound', name: 'music.discovery', x: p.x, y: p.y + 1, z: p.z, volume: 1, pitch: 1.2 });
-        s.interaction.grant(p, QUEST_ADVANCEMENT);
-      }
-    }
-    // Finished before phase 5 (when cheats still counted): an honest Candy Home's candy shows it was played for real
-    if (pr.done && !p.achievements.has(QUEST_ADVANCEMENT) && p.achievements.has('first_candy')) s.interaction.grant(p, QUEST_ADVANCEMENT);
-    let q: QuestInfo | null = this.active ? this.questInfo(p) : null;
-    const doneAt = this.doneShown.get(p);
-    if (this.active && !q && doneAt !== undefined) {
-      if (this.tickNo - doneAt < 200) q = { title: QUEST_TITLE, text: 'Done! Happy Halloween!', stage: QUEST_STEPS.length, stages: QUEST_STEPS.length };
-      else this.doneShown.delete(p);
-    }
-    // Other trackers (a structure's, a temple's, the End's) have the space while they need it
-    if (s.glitchedQuest?.showing(p) || s.templeTrials?.showing(p) || s.structureQuests?.showing(p) || s.endQuests?.showing(p)) {
-      this.shownQuest.delete(p);
-      return;
-    }
-    const k = q ? JSON.stringify(q) : '';
-    if ((this.shownQuest.get(p) ?? '') === k) return;
-    if (k) this.shownQuest.set(p, k);
-    else this.shownQuest.delete(p);
-    p.send({ t: 'quest', quest: q });
   }
 
   /**
@@ -1032,33 +917,6 @@ export class TrickOrTreatSystem {
     if (got.costume) g.grant(p, 'obtain_costume');
     if (got.big) g.grant(p, 'obtain_big_candy');
     if (got.king) g.grant(p, 'obtain_king_candy');
-  }
-
-  /** The Admin Panel's view of a player's quest: each step, done or not, and why not. */
-  questStatus(p: ServerPlayer): QuestStatus {
-    const pr = p.halloween;
-    const cur = currentStep(pr);
-    return {
-      steps: QUEST_STEPS.map((q) => {
-        const done = pr.steps.includes(q.id);
-        const now = q.id === cur;
-        const why = now ? (this.notCounting(p, q.id) ?? undefined) : undefined;
-        return { id: q.id, text: q.text, done, now, ...(why ? { why } : {}) };
-      }),
-      knocks: pr.knocks,
-      treats: pr.treats,
-      candy: pr.candy,
-      tricks: pr.tricks,
-      done: pr.done,
-    };
-  }
-
-  /** The Admin Panel: a player's quest from the start again (their advancements stay). */
-  resetQuest(p: ServerPlayer): void {
-    p.halloween = newProgress();
-    this.doneShown.delete(p);
-    this.shownQuest.delete(p);
-    this.quest(p);
   }
 
   // ------------------------------------------------------------------ Admin Panel

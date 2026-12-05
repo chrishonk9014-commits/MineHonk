@@ -1132,6 +1132,41 @@ limit the oldest offline listing makes way (docs/MULTIPLAYER.md, *Moderation
 and limits*). Tests: `tests/unit/hub-worker.test.ts` and the `reuse` part
 of `tests/e2e/online.mjs`.
 
+## 7.2.0: after the season
+
+The season ended on November 7, 2026. 7.2 makes it official:
+
+- **New worlds have no Halloween.** Every world made from now on (single
+  player, a world hosted from the browser, the dedicated server) gets the
+  setting `'none'` (`NEW_WORLD_HALLOWEEN` in `season.ts`); Create World and
+  the host form no longer offer the option. In a None world `halloweenState`
+  is off whatever the date and whatever the Admin Panel's season tests say
+  (reason `'none'`): no pumpkins grow, no village is dressed, nobody knocks,
+  no ghosts, no sack recipe. Its limited-time items (`SEASONAL_ITEMS` in
+  `seasonal.ts`: the five dimension pumpkins, the sack and the four candies)
+  are left out of the creative menu and the Admin Panel's item list, and the
+  server refuses them from the creative menu, /give and the Admin Panel
+  (`GameServer.seasonalBlocked`). Costume heads are not limited-time. The
+  Admin Panel's Halloween tab there shows the state and offers only an
+  Abandoned Village (the other ops are refused).
+- **Worlds made before keep everything**: Seasonal ones are off now (the
+  season is over), Always on ones stay on, and nothing in any of them is
+  taken away.
+- **The Trick or Treat! quest is removed**, in every world: no tracker, no
+  progress, no Admin Panel section (ops `quest` and `quest_reset` are gone).
+  What players had done stays in their saves (`HalloweenProgress.steps` and
+  `done`). Its advancement is `retired`: shown only to those who earned it
+  (the advancements screen, and left out of the Update Log's list), and still
+  given to anyone who finished the quest for real before.
+- **A plain title screen.** The scenes already followed the date; now the
+  words do too: outside a season the logo reads "Version 7.2.0", the footer
+  "MineHonk 7.2.0", and no splash mentions Halloween.
+- **Hauntings and Abandoned Villages** are unchanged, in every world.
+- Tests: `tests/unit/v72-after-halloween.test.ts`, `tests/e2e/v72.mjs`. The
+  V7 browser suites (halloween, villages, trick-or-treat, v7-release) now
+  make their worlds as V7 did (Seasonal or Always on), through the game's own
+  `startWorld`.
+
 ## Protocol
 
 `PROTOCOL_VERSION` 10 (phase 5; 9 was phase 4, 8 phase 3, 7 phase 2, 6 phase 1).

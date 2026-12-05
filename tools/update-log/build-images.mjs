@@ -98,7 +98,6 @@ add('admin-trick', 'clean/trick-admin.png', { filter: '' });
 // These keep the HUD: the boss bar, the quest tracker
 add('trick-fight', 'trick-home-fight.png');
 add('trick-herobrine', 'trick-home-herobrine.png');
-add('quest', 'trick-quest.png');
 // Phase 4: the hauntings (tests/e2e/haunting4.mjs)
 for (const c of ['null', 'green_steve', 'cave_dweller']) add(`appear-${c}`, `clean/haunting4-appear-${c}.png`);
 add('auto-sighting', 'clean/haunting4-auto-sighting.png');
@@ -116,8 +115,6 @@ add('admin', 'v7r-admin-halloween-1920.png', { filter: '', width: 1000 });
 add('admin-after', 'v7r-admin-after.png', { filter: '' });
 add('always-on', 'clean/v7r-always-on.png');
 add('mp-together', 'clean/v7r-mp-alice.png');
-// These keep the HUD: the quest tracker's last word
-add('quest-done', 'v7r-quest-done.png');
 // V7.1: all four at once (tests/e2e/haunting71.mjs)
 add('haunt-all-four', 'haunting71-all-four.png', { filter: '' });
 

@@ -14,6 +14,9 @@
  *    one (the default, and every world from before V7) stops getting new
  *    seasonal content at the cutoff. Nothing is ever taken away: pumpkins
  *    already placed, items and saves stay.
+ *  - 7.2: every world made since has "None": the season is over, and its
+ *    limited-time content (pumpkins, ghosts, dressed villages, knocking, the
+ *    sack and candy) is never in it, whatever the date or a test says.
  *
  * A world's answer is decided by its server (the host, in multiplayer) and
  * sent to every player in it, so everyone in a world sees the same thing.
@@ -71,10 +74,16 @@ export const HALLOWEEN_ENDS_AT = LATEST.until;
 export const HALLOWEEN_ENDS_TEXT = LATEST.untilText;
 export const HALLOWEEN_ENDS_DATE = LATEST.untilDate;
 
-/** The world option chosen at creation ("More World Options..."). */
-export type HalloweenSetting = 'seasonal' | 'always';
-export const HALLOWEEN_SETTINGS: readonly HalloweenSetting[] = ['seasonal', 'always'];
-export const HALLOWEEN_SETTING_NAMES: Record<HalloweenSetting, string> = { seasonal: 'Seasonal', always: 'Always on' };
+/** A world's setting: chosen at creation in V7 ("More World Options..."); since 7.2 every new world's is 'none'. */
+export type HalloweenSetting = 'seasonal' | 'always' | 'none';
+export const HALLOWEEN_SETTINGS: readonly HalloweenSetting[] = ['seasonal', 'always', 'none'];
+export const HALLOWEEN_SETTING_NAMES: Record<HalloweenSetting, string> = { seasonal: 'Seasonal', always: 'Always on', none: 'None' };
+
+/**
+ * 7.2: the setting every world made from now on gets (there is no choice
+ * any more). Worlds made before keep theirs, and everything in them.
+ */
+export const NEW_WORLD_HALLOWEEN: HalloweenSetting = 'none';
 
 /**
  * Admin Panel test overrides (never saved: they end when the world closes).
@@ -106,8 +115,8 @@ export function simulatedDateStart(date: HalloweenDateTest, now: number): number
   return date === 'before' ? cut - DATE_TEST_LEAD : cut + DATE_TEST_LEAD;
 }
 
-/** Why Halloween content is on or off in a world. */
-export type HalloweenReason = 'season' | 'always' | 'expired' | 'forced';
+/** Why Halloween content is on or off in a world ('none': a world made since 7.2, never). */
+export type HalloweenReason = 'season' | 'always' | 'expired' | 'forced' | 'none';
 
 export interface HalloweenState {
   active: boolean;
@@ -133,6 +142,8 @@ export function seasonActive(now: number): boolean {
 export function halloweenState(now: number, setting: HalloweenSetting, tests: Readonly<HalloweenTests> = NO_TESTS): HalloweenState {
   const inSeason = seasonActive(now);
   const content = tests.content;
+  // (a world made since 7.2 never has it: no test turns it on)
+  if (setting === 'none') return { active: false, reason: 'none', setting, inSeason, content: 'real', date: 'real' };
   const reason: HalloweenReason = content !== 'real' ? 'forced' : setting === 'always' ? 'always' : inSeason ? 'season' : 'expired';
   const active = content === 'on' || (content === 'real' && (setting === 'always' || inSeason));
   return { active, reason, setting, inSeason, content, date: tests.date };
@@ -145,13 +156,14 @@ export function halloweenTested(s: HalloweenState): boolean {
 
 /** A safe setting from saved data (worlds from before V7 have none: Seasonal). */
 export function normalizeHalloweenSetting(v: unknown): HalloweenSetting {
-  return v === 'always' ? 'always' : 'seasonal';
+  return v === 'always' || v === 'none' ? v : 'seasonal';
 }
 
 /** One line explaining a world's state (the Admin Panel and the F3 screen); `now` is the date the world goes by. */
 export function halloweenReasonText(s: HalloweenState, now?: number): string {
   const w = now === undefined ? LATEST : seasonWindowFor(now);
   const date = s.date === 'before' ? ' Simulated date: just before the cutoff.' : s.date === 'after' ? ' Simulated date: just after the cutoff.' : '';
+  if (s.reason === 'none') return 'Off: this world was made after the Halloween season, so it has no Halloween content. Hauntings and Abandoned Villages are still here.';
   if (s.reason === 'forced') return (s.content === 'on' ? 'On: forced on by a test (Admin Panel).' : 'Off: forced off by a test (Admin Panel).') + date;
   if (s.reason === 'always') return 'On: this world has Halloween content always on.' + (s.inSeason ? '' : ' (The season itself is over.)') + date;
   if (s.reason === 'season') return `On: it is the Halloween season (until ${w.untilText}).` + date;

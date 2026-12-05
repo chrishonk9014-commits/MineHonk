@@ -914,8 +914,9 @@ export class Containers {
       return;
     }
     // V7 phase 3: a Herobrine Head is never in the creative menu: one can only be put back down (once) after being picked up
-    // (checked after the slot, so a head put where it cannot go is not lost)
-    if (item && ONLY_WON.has(itemIdOf(item))) {
+    // (checked after the slot, so a head put where it cannot go is not lost); 7.2: nor a limited-time Halloween item in a
+    // world made since the season
+    if (item && (ONLY_WON.has(itemIdOf(item)) || this.server.seasonalBlocked(itemIdOf(item)))) {
       const held = this.creativeHand.get(p);
       if (!held || held.id !== item.id) {
         this.syncInventory(p);

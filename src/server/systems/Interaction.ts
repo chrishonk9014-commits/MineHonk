@@ -969,8 +969,9 @@ export class Interaction {
 
   handleCreativePick(p: ServerPlayer, item: Slot): void {
     if (p.gamemode !== 'creative' || !item) return;
-    // V7 phase 3: never a new Herobrine Head out of nothing
-    if (ONLY_WON.has(items[item.id]?.id ?? '')) return;
+    // V7 phase 3: never a new Herobrine Head out of nothing (7.2: nor limited-time Halloween items in a world made since)
+    const id = items[item.id]?.id ?? '';
+    if (ONLY_WON.has(id) || this.server.seasonalBlocked(id)) return;
     // Put into hotbar: existing slot with same item, else empty slot, else current
     for (let i = 0; i < 9; i++) {
       const s = p.inventory.get(i);

@@ -9,13 +9,12 @@
  *  - knocking: the Knock prompt, a voice turning you away, a Candy Home's
  *    answer, a Trick Home's grab, drag and slam, the fight, its chest; Herobrine
  *    in one (from the Admin Panel);
- *  - the Trick or Treat! quest tracker, the Admin Panel's controls;
- *  - the quest in Creative (switched to by command), from the creative menu;
+ *  - no Trick or Treat! quest (gone since 7.2), the Admin Panel's controls;
  *  - after the season: no prompt, nobody answers, the sack still works.
  * Screenshots: tests/e2e/out/trick-*.png (UPDATE_LOG_SHOTS=1 also keeps clean
  * copies for the Update Log in tests/e2e/out/clean).
  *
- *   npx vite build && node tests/e2e/trick-or-treat.mjs   (ONLY=title|sack|costumes|knock|quest|creative|after for one part)
+ *   npx vite build && node tests/e2e/trick-or-treat.mjs   (ONLY=title|sack|costumes|knock|quest|after for one part)
  *
  * The world is seed "test-seed" (generator 9): its Trick-or-Treat eligible
  * desert village at (-136, 952) is dressed when built in the season.
@@ -123,15 +122,19 @@ async function panoramaReady(page, settle = 4000) {
   await page.waitForTimeout(settle);
 }
 
-async function newWorld(page, name, seed) {
-  await page.getByText('Singleplayer').click();
-  await page.getByText('Create New World').first().click();
-  await page.locator('.screen:not(.hidden) input').first().fill(name);
-  await page.getByText('More World Options...').click();
-  await page.locator('input[placeholder="Leave blank for a random seed"]').fill(seed);
-  const cheatsOff = page.locator('.screen:not(.hidden) button', { hasText: 'Allow Cheats: OFF' });
-  if ((await cheatsOff.count()) > 0) await cheatsOff.click();
-  await page.locator('.screen:not(.hidden) button', { hasText: 'Create New World' }).last().click();
+/**
+ * A world as V7 made it, with Halloween content Seasonal or Always on (7.2: worlds made from the menu
+ * have none, so these are made the way the game makes a world, with the setting given).
+ */
+async function newWorld(page, name, seed, halloween = 'seasonal', { mode = 'survival' } = {}) {
+  await page.evaluate(
+    ([name, seed, halloween, mode]) => {
+      const app = window.minehonk;
+      const id = 'w' + Date.now().toString(36);
+      return app.startWorld(id, { id, name, seed, mode, difficulty: 'normal', godHearts: 10, cheats: true, owner: app.profile.uuid, halloween });
+    },
+    [name, seed, halloween, mode],
+  );
   await inGame(page);
 }
 
@@ -475,10 +478,10 @@ if (part('knock') || part('quest')) {
   await newWorld(page, 'Trick or Treat', SEED);
   await waitChunks(3000);
   if (part('quest')) {
+    // 7.2: the quest is gone, even in a world with Halloween on
     await page.waitForTimeout(1500);
     const q = await page.evaluate(() => document.querySelector('.quest-tracker:not(.hidden)')?.textContent ?? '');
-    check(`the Trick or Treat! quest shows, on its first step ("${q}")`, /Trick or Treat!/.test(q) && /Sack/.test(q));
-    await page.screenshot({ path: `${OUT}/trick-quest.png` });
+    check(`no Trick or Treat! quest (gone since 7.2) ("${q}")`, !/Trick or Treat!/.test(q));
   }
   if (part('knock')) {
     await cmd(`/tp ${TRICK.x} 120 ${TRICK.z}`, 2500);
@@ -675,32 +678,6 @@ if (part('knock') || part('quest')) {
     await page.screenshot({ path: `${OUT}/trick-admin.png`, keepMenu: true });
     await page.keyboard.press('Escape');
   }
-  await page.close();
-}
-
-// ======================================================================== the quest in Creative
-if (part('creative')) {
-  const page = await newPage();
-  const { cmd, admin, waitChunks } = helpers(page);
-  await page.goto(`http://localhost:${PORT}/?clock=${IN_SEASON}`);
-  await page.getByText('Singleplayer').waitFor({ timeout: 30000 });
-  await page.evaluate(() => (window.minehonk.settings.renderDistance = 6));
-  await newWorld(page, 'Creative Quest', SEED);
-  await waitChunks(3000);
-  const tracker = () => page.evaluate(() => document.querySelector('.quest-tracker:not(.hidden)')?.textContent ?? '');
-  const waitStep = (re) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('.quest-tracker:not(.hidden)')?.textContent ?? ''), re.source, { timeout: 20000 }).catch(() => {});
-  // Creative by command (a cheat in a survival world), the sack and a pumpkin from the creative menu
-  await cmd('/gamemode creative', 800);
-  const gm = await page.evaluate(() => window.minehonk.game.player.gamemode);
-  await page.evaluate(([sack, pumpkin]) => {
-    const g = window.minehonk.game;
-    g.send({ t: 'creative_set', slot: 36, item: { id: sack, count: 1 } });
-    g.send({ t: 'creative_set', slot: 37, item: { id: pumpkin, count: 1 } });
-  }, [await num(page, 'trick_or_treat_sack'), await num(page, 'carved_pumpkin')]);
-  // (V7 phase 5: the quest is honest, so under a cheat nothing moves it on, and the tracker says why)
-  await page.waitForTimeout(1500);
-  check(`in ${gm} by command, a sack and a pumpkin from the creative menu do not count, and the tracker says so ("${await tracker()}")`, gm === 'creative' && /Get a Trick-or-Treat Sack/.test(await tracker()) && /do not count/.test(await tracker()));
-  await page.screenshot({ path: `${OUT}/trick-quest-creative.png`, noClean: true });
   await page.close();
 }
 

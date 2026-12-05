@@ -131,6 +131,10 @@ export class HalloweenSystem {
 
   admin(p: ServerPlayer, op: HalloweenOp, pumpkin?: string, content?: HalloweenContentTest, date?: HalloweenDateTest, door?: number, candy?: CandyKind, trick?: TrickKind): { ok: boolean; text: string; data?: unknown } {
     const reply = (ok: boolean, text: string): { ok: boolean; text: string; data: HalloweenStatus } => ({ ok, text, data: this.status() });
+    // 7.2: a world made after the season has no limited-time Halloween content, not even from here
+    // (Abandoned Villages are not seasonal)
+    if (this.server.level.halloween === 'none' && op !== 'status' && op !== 'spawn_abandoned_village')
+      return reply(false, 'This world was made after the Halloween season: it has no Halloween content. (Abandoned Villages are still here.)');
     switch (op) {
       case 'status':
         return reply(true, '');
@@ -194,16 +198,6 @@ export class HalloweenSystem {
         const t = this.tests;
         const what = t.content === 'real' && t.date === 'real' ? 'No tests' : `Content: ${HALLOWEEN_CONTENT_TEST_NAMES[t.content]}. Date: ${HALLOWEEN_DATE_TEST_NAMES[t.date]}`;
         return reply(true, `${what}. Halloween content is ${s.active ? 'on' : 'off'} here${t.content === 'real' && t.date === 'real' ? '' : ' until the world closes (never saved)'}.`);
-      }
-      case 'quest': {
-        const q = this.server.trickOrTreat?.questStatus(p) ?? null;
-        return { ok: !!q, text: q ? '' : 'Trick-or-treating is not available.', data: { ...this.status(), quest: q } };
-      }
-      case 'quest_reset': {
-        const tt = this.server.trickOrTreat;
-        if (!tt) return reply(false, 'Trick-or-treating is not available.');
-        tt.resetQuest(p);
-        return { ok: true, text: 'Your Trick or Treat! quest starts again from the first step (advancements you have stay).', data: { ...this.status(), quest: tt.questStatus(p) } };
       }
     }
   }

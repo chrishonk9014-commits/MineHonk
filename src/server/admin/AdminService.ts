@@ -700,6 +700,8 @@ export class AdminService {
     if (!it || it.num === 0 || id === 'air') return { ok: false, text: `Unknown item ${id}.` };
     // V7 phase 3: some things can only be won
     if (ONLY_WON.has(id)) return { ok: false, text: `The ${it.def.name} can't be given: it is only ever won, from Herobrine himself.` };
+    // 7.2: limited-time Halloween items are not in worlds made after the season
+    if (this.server.seasonalBlocked(id)) return { ok: false, text: `The ${it.def.name} was limited-time Halloween content: this world was made after the season.` };
     const proto: ItemStack = { id: it.num, count: 1 };
     if (opts.potion) {
       if (!POTION_BY_ID.has(opts.potion) || (it.id !== 'potion' && it.id !== 'splash_potion')) return { ok: false, text: 'That potion type does not exist.' };
